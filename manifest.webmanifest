@@ -1,0 +1,13 @@
+{
+  "name": "WinnerBuild Construction Workspace",
+  "short_name": "WinnerBuild",
+  "description": "Construction business management and marketplace workspace.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f9",
+  "theme_color": "#142b45",
+  "icons": [
+    {"src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}
