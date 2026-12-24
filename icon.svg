@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="WinnerBuild">
+  <rect width="512" height="512" rx="104" fill="#142b45"/>
+  <path d="M92 118H420V190H170V250H388V320H170V394H92Z" fill="#d6a84f"/>
+  <path d="M240 118H318V394H240Z" fill="#f7f5ed"/>
+</svg>
