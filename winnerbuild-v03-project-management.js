@@ -186,6 +186,15 @@
     oldClose();
   };
 
+  // A new-project action must never reopen the last project's edit values.
+  const oldOpen = window.openProjectModal;
+  window.openProjectModal = function () {
+    editingProjectId = null;
+    document.getElementById("projectForm").reset();
+    document.getElementById("modalTitle").textContent = "Create project";
+    oldOpen();
+  };
+
   document.getElementById("closeProjectDetails").addEventListener("click", closeDetails);
   document.getElementById("detailCloseButton").addEventListener("click", closeDetails);
   document.getElementById("detailEditButton").addEventListener("click", event =>
