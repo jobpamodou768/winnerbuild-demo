@@ -74,9 +74,15 @@ table{min-width:0}
     <button class="active" data-panel="dashboard"><span class="ico">▦</span>Dashboard</button>
     <button data-panel="projects"><span class="ico">▣</span>Projects</button>
     <button data-panel="estimates"><span class="ico">▤</span>Estimating</button>
+    <button data-panel="calculators"><span class="ico">∑</span>Calculators</button>
+    <button data-panel="settingout"><span class="ico">⌖</span>Setting Out</button>
+    <button data-panel="precision"><span class="ico">∠</span>Precision Centre</button>
+    <button data-panel="drawings"><span class="ico">▧</span>Drawing Studio</button>
+    <button data-panel="technical"><span class="ico">⌁</span>Technical Workflow</button>
     <button data-panel="clients"><span class="ico">♙</span>Clients</button>
     <button data-panel="finance"><span class="ico">◈</span>Finance</button>
     <button data-panel="workforce"><span class="ico">♧</span>Workforce</button>
+    <button data-panel="schedule"><span class="ico">◷</span>Schedule</button>
     <button data-panel="procurement"><span class="ico">▱</span>Procurement</button>
     <button data-panel="reports"><span class="ico">▥</span>Reports</button>
     <button data-panel="settings"><span class="ico">⚙</span>Settings</button>
@@ -102,9 +108,15 @@ table{min-width:0}
       <div class="card"><div class="toolbar" style="margin-bottom:12px"><input class="search" id="projectSearch" placeholder="Search projects…" oninput="renderProjects()"><span class="muted" id="projectTotal"></span></div><div class="table-wrap"><table><thead><tr><th>PROJECT</th><th>CLIENT</th><th>LOCATION</th><th>START DATE</th><th>CONTRACT VALUE</th><th>STATUS</th></tr></thead><tbody id="allProjects"></tbody></table></div></div>
     </section>
     <section class="panel" id="panel-estimates"><div class="heading"><div><h1>Estimating</h1><p>Construction quantities, labour, materials and quotations.</p></div></div><div class="card"><h2>Next development module</h2><p class="muted">The estimating engine will include excavation, blockwork, concrete, reinforcement, roofing, plastering, tiling, painting, labour and wastage calculations.</p><p><strong>Design rule:</strong> every estimate will show its assumptions, quantities, unit rates and exclusions before a quotation is issued.</p></div></section>
+    <section class="panel" id="panel-drawings"><div class="heading"><div><h1>Drawing & Plan Studio</h1><p>Loading project drawing register…</p></div></div></section>
+    <section class="panel" id="panel-technical"><div class="heading"><div><h1>Technical Workflow</h1><p>Loading project-linked measurement register…</p></div></div></section>
+    <section class="panel" id="panel-precision"><div class="heading"><div><h1>Precision Centre</h1><p>Loading levels and measurement tools…</p></div></div></section>
+    <section class="panel" id="panel-settingout"><div class="heading"><div><h1>Setting-Out Assistant</h1><p>Basic geometry and layout checks for site measurement.</p></div></div><div class="card"><p class="muted">Loading Setting-Out Assistant…</p></div></section>
+    <section class="panel" id="panel-calculators"><div class="heading"><div><h1>Construction Calculator Centre</h1><p>Practical metric quantity calculations for site and estimating work.</p></div></div><div class="card"><p class="muted">Loading construction calculators…</p></div></section>
     <section class="panel" id="panel-clients"><div class="heading"><div><h1>Clients & Contracts</h1><p>Client records, project relationships and agreement tracking.</p></div></div><div class="card"><p class="muted">Loading client and contract workspace…</p></div></section>
 
     <section class="panel" id="panel-finance"><div class="card"><p class="muted">Loading Finance workspace…</p></div></section>
+    <section class="panel" id="panel-schedule"><div class="heading"><div><h1>Project Schedule & Milestones</h1><p>Plan delivery stages and monitor progress.</p></div></div><div class="card"><p class="muted">Loading project schedule…</p></div></section>
     <section class="panel" id="panel-workforce"><div class="heading"><div><h1>Workforce</h1><p>Workers, attendance, assignments, wages and subcontractors.</p></div></div><div class="card"><h2>Workforce management is planned</h2><p class="muted">Custom employee roles and permissions will be configured by each company owner.</p></div></section>
     <section class="panel" id="panel-procurement"><div class="heading"><div><h1>Procurement</h1><p>Suppliers, purchase orders, material deliveries and stock.</p></div></div><div class="card"><h2>Procurement is planned</h2><p class="muted">Supplier prices will be dated and editable. The app will not assume that saved prices are current market prices.</p></div></section>
     <section class="panel" id="panel-reports"><div class="heading"><div><h1>Reports</h1><p>Project, financial, workforce and business performance reports.</p></div></div><div class="card"><h2>Reporting is planned</h2><p class="muted">PDF reports and printable project documents will be added in later milestones.</p></div></section>
@@ -173,7 +185,17 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.
 <script src="./winnerbuild-v03-estimating.js"></script>
 <script src="./winnerbuild-v03-clients-contracts.js"></script>
 <script src="./winnerbuild-v03-workforce.js"></script>
+<script src="./winnerbuild-v03-project-schedule.js"></script>
 <script src="./winnerbuild-v03-procurement-assets.js"></script>
 <script src="./winnerbuild-v03-reports.js"></script>
 <script src="./winnerbuild-v03-finance.js"></script>
+<script src="./winnerbuild-v03-calculator-centre.js"></script>
+<script src="./winnerbuild-v03-setting-out.js"></script>
+<script src="./winnerbuild-v03-precision-centre.js"></script>
+<script src="./winnerbuild-v03-technical-workflow.js"></script>
+<script src="./winnerbuild-v03-drawing-studio.js"></script>
+<script src="./winnerbuild-v03-drawing-editor.js"></script>
+<script src="./winnerbuild-v03-trade-plan-package.js"></script>
+<script src="./winnerbuild-v03-coordinated-starter-plans.js"></script>
+<script src="./winnerbuild-v03-project-delivery-controls.js"></script>
 </body></html>
