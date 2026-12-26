@@ -298,7 +298,22 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     expect(result.note.supplierReturnId).toBeTruthy();
     expect(result.note.supplierReturnId).not.toBe("wrong-return");
     expect(result.note.amount).toBe(500);
+    expect(result.note.approvalStatus).toBe("Pending");
     expect(result.cashCount).toBe(cashBefore);
+    await expect(page.locator(".inv-record").filter({ hasText: "CN-WRONG-RETURN" })).toHaveCount(0);
+    await expect(page.locator(".inv-record").filter({ hasText: "Supplier credit for returned goods" })).toContainText("Pending");
+    page.on("dialog", dialog => dialog.accept("Return inspected; supplier credit document checked for demo."));
+    await page.locator('[data-credit-action="approve"]').click();
+    const approved = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return { note: c.supplierCreditNotes[0], invoice: c.supplierInvoices[0],
+        cashCount: (c.cashTransactions || []).length };
+    });
+    expect(approved.note.approvalStatus).toBe("Approved");
+    expect(approved.note.reviewReason).toContain("Return inspected");
+    expect(approved.cashCount).toBe(cashBefore);
+    await expect(page.locator(".inv-record").filter({ hasText: "INV-RETURN-LINK" })).toContainText("Balance due: D500.00");
   });
 
 });
