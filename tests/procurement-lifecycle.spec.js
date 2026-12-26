@@ -243,4 +243,62 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     expect(replacementResult.movements[0].quantity).toBe(2);
   });
 
+  test("links supplier credit notes only to returns from the invoice supplier and purchase order", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="returns"]').click();
+    await page.locator("#pr-return-receipt").selectOption("grn-1");
+    await page.locator("#pr-return-quantity").fill("1");
+    await page.locator("#pr-return-date").fill("2026-12-04");
+    await page.locator("#pr-return-reason").fill("Defective cement bags");
+    await page.locator("#pr-return-form button[type=submit]").click();
+
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierReturns.push({ id: "wrong-return", number: "RET-WRONG", receiptId: "other-receipt",
+        receiptNumber: "GRN-OTHER", orderId: "other-order", itemId: "item-1", supplierId: "other-supplier",
+        projectId: "p1", quantity: 1, date: "2026-12-04", reason: "Other supplier return" });
+      c.suppliers.push({ id: "other-supplier", name: "Other Supplier" });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await page.locator("#inv-order").selectOption("po-partial");
+    await page.locator("#inv-reference").fill("INV-RETURN-LINK");
+    await page.locator("#inv-date").fill("2026-12-03");
+    await page.locator("#inv-amount").fill("1000");
+    await page.locator("#inv-form button[type=submit]").click();
+
+    const cashBefore = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return (c.cashTransactions || []).length;
+    });
+    await page.locator("#inv-credit-invoice").selectOption({ index: 1 });
+    await page.locator("#inv-credit-return").selectOption("wrong-return");
+    await page.locator("#inv-credit-reference").fill("CN-WRONG-RETURN");
+    await page.locator("#inv-credit-date").fill("2026-12-05");
+    await page.locator("#inv-credit-amount").fill("1000.01");
+    await page.locator("#inv-credit-reason").fill("Supplier credit for returned goods");
+    await page.locator("#inv-credit-form button[type=submit]").click();
+    await expect(page.locator("#inv-credit-error")).toContainText("same supplier and purchase order");
+
+    await page.locator("#inv-credit-return").selectOption({ index: 1 });
+    await page.locator("#inv-credit-amount").fill("1000.01");
+    await page.locator("#inv-credit-form button[type=submit]").click();
+    await expect(page.locator("#inv-credit-error")).toContainText("exceeds the invoice balance");
+
+    await page.locator("#inv-credit-amount").fill("500");
+    await page.locator("#inv-credit-form button[type=submit]").click();
+    const result = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return { note: c.supplierCreditNotes[0], cashCount: (c.cashTransactions || []).length };
+    });
+    expect(result.note.supplierReturnId).toBeTruthy();
+    expect(result.note.supplierReturnId).not.toBe("wrong-return");
+    expect(result.note.amount).toBe(500);
+    expect(result.cashCount).toBe(cashBefore);
+  });
+
 });
