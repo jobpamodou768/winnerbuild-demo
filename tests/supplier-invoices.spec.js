@@ -211,4 +211,29 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
   });
 
 
+
+  test("fails closed when equipment acquisition-cost references exceed their linked invoice", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierInvoices = [{ id: "inv-cost", reference: "INV-COST", supplierId: "sup-1",
+        orderId: "po-1", itemId: "item-1", invoiceDate: "2026-12-02", amount: 4000,
+        currency: "GMD" }];
+      c.equipmentAssets = [
+        { id: "asset-cost-1", tag: "WB-COST-001", itemId: "item-1", orderId: "po-1",
+          receiptId: "grn-1", registeredDate: "2026-12-03", ownership: "Owned",
+          condition: "Good", status: "Active", location: "Main yard", invoiceId: "inv-cost", acquisitionCost: 2500 },
+        { id: "asset-cost-2", tag: "WB-COST-002", itemId: "item-1", orderId: "po-1",
+          receiptId: "grn-1", registeredDate: "2026-12-03", ownership: "Owned",
+          condition: "Good", status: "Active", location: "Main yard", invoiceId: "inv-cost", acquisitionCost: 2000 }
+      ];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.locator(".inv-warning")).toContainText("asset acquisition-cost references");
+    await expect(page.locator("#inv-allocation-form button[type=submit]")).toBeDisabled();
+  });
+
 });
