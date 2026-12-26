@@ -12,7 +12,18 @@ const validDate=s=>!!window.WBFinanceIntegrity&&window.WBFinanceIntegrity.validD
 const cents=n=>Math.round(Number(n)*100), money=n=>"D"+(Number(n||0)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const supplier=id=>suppliers().find(x=>x.id===id), item=id=>items().find(x=>x.id===id);
 const order=id=>orders().find(x=>x.id===id), cashEntry=id=>cash().find(x=>x.id===id);
-const acceptedForOrder=o=>receipts().filter(r=>r.orderId===o.id&&r.itemId===o.itemId&&r.supplierId===o.supplierId).reduce((sum,r)=>sum+cents(Number(r.acceptedQuantity??r.quantity??0)),0);
+const acceptedForOrder=o=>{
+ if(!o||!Number.isFinite(Number(o.unitPrice))||Number(o.unitPrice)<0)return NaN;
+ const rows=receipts().filter(r=>r.orderId===o.id),ids=new Set(),numbers=new Set();
+ let value=0;
+ for(const r of rows){
+  const accepted=Number(r.acceptedQuantity??r.quantity??0),rejected=Number(r.rejectedQuantity??r.rejected??0);
+  if(!r.id||ids.has(r.id)||receipts().filter(x=>x.id===r.id).length!==1||!r.number||numbers.has(r.number)||r.itemId!==o.itemId||r.supplierId!==o.supplierId||String(r.projectId||"")!==String(o.projectId||"")||!validDate(r.date)||!Number.isFinite(accepted)||accepted<0||!Number.isFinite(rejected)||rejected<0||accepted+rejected<=0||!["Accepted","Rejected"].includes(r.condition)||r.condition==="Accepted"&&(!(accepted>0)||rejected!==0)||r.condition==="Rejected"&&(accepted!==0||!(rejected>0)))return NaN;
+  ids.add(r.id);numbers.add(r.number);
+  value+=Math.round(accepted*Number(o.unitPrice)*100);
+ }
+ return value;
+};
 const invoicePaid=i=>allocations().filter(a=>a.invoiceId===i.id).reduce((sum,a)=>sum+cents(a.amount),0);
 const paymentAllocated=c=>allocations().filter(a=>a.cashTransactionId===c.id).reduce((sum,a)=>sum+cents(a.amount),0);
 const audit=(action,type,id,detail)=>{const rows=arr("financeAuditEvents");rows.push({id:uid(),action,recordType:type,recordId:id,detail:String(detail||"").slice(0,180),at:new Date().toISOString()});};
@@ -20,16 +31,16 @@ const fmtDate=s=>esc(s||"Not recorded");
 function validHistory(){
  const ids=new Set(), refs=new Set();
  for(const i of invoices()){
-  if(!i.id||ids.has(i.id)||!supplier(i.supplierId)||!order(i.orderId)||!validDate(i.invoiceDate)||!Number.isInteger(cents(i.amount))||cents(i.amount)<=0||!String(i.reference||"").trim())return "An existing invoice has a duplicate ID or invalid supplier, order, date, reference or amount.";
+  if(!i.id||ids.has(i.id)||!supplier(i.supplierId)||!order(i.orderId)||!validDate(i.invoiceDate)||i.dueDate&&(!validDate(i.dueDate)||i.dueDate<i.invoiceDate)||!Number.isInteger(cents(i.amount))||cents(i.amount)<=0||!String(i.reference||"").trim()||order(i.orderId).supplierId!==i.supplierId||order(i.orderId).itemId!==i.itemId||!Number.isFinite(acceptedForOrder(order(i.orderId))))return "An existing invoice has a duplicate ID or invalid supplier, order, date, reference, amount or accepted-delivery link.";
   const key=i.supplierId+"|"+String(i.reference).trim().toLowerCase();if(refs.has(key))return "Duplicate supplier invoice references exist. Reconcile the invoice register before continuing.";ids.add(i.id);refs.add(key);
  }
  const allocIds=new Set();
  for(const a of allocations()){
   const i=invoices().find(x=>x.id===a.invoiceId),c=cashEntry(a.cashTransactionId);
-  if(!a.id||allocIds.has(a.id)||!i||!c||c.direction!=="Paid"||c.reversalOf||c.reversedBy||!validDate(c.date)||!Number.isInteger(cents(a.amount))||cents(a.amount)<=0)return "An existing payment allocation has an invalid invoice, cash entry, amount or duplicate ID.";
+  if(!a.id||allocIds.has(a.id)||!i||!c||c.direction!=="Paid"||c.reversalOf||c.reversedBy||!validDate(c.date)||!Number.isInteger(cents(a.amount))||cents(a.amount)<=0||a.supplierId!==i.supplierId||c.counterparty&&String(c.counterparty).trim().toLowerCase()!==String(supplier(i.supplierId)?.name||"").trim().toLowerCase())return "An existing payment allocation has an invalid invoice, cash entry, supplier, amount or duplicate ID.";
   allocIds.add(a.id);
  }
- for(const i of invoices())if(invoicePaid(i)>cents(i.amount))return "An invoice has allocations above its recorded amount.";
+ for(const i of invoices())if(invoicePaid(i)>cents(i.amount)||invoices().filter(x=>x.orderId===i.orderId).reduce((n,x)=>n+cents(x.amount),0)>acceptedForOrder(order(i.orderId)))return "Invoice allocations or invoiced totals exceed the recorded invoice or accepted-delivery value.";
  for(const c of cash())if(paymentAllocated(c)>cents(c.amount))return "A cash payment has allocations above its recorded amount.";
  return "";
 }
