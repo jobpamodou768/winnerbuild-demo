@@ -80,4 +80,35 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await page.locator("#asset-register-form button[type=submit]").click();
     await expect(page.locator("#asset-register-error")).toContainText("unique asset tag");
   });
+  test("caps invoice-linked acquisition cost and records maintenance completion", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.locator("#asset-receipt").selectOption("grn-eq");
+    await page.locator("#asset-count").fill("2");
+    await page.locator("#asset-tags").fill("WB-COST-001\\nWB-COST-002");
+    await page.locator("#asset-invoice").selectOption("inv-eq");
+    await page.locator("#asset-cost").fill("30000");
+    await page.locator("#asset-location").fill("Main equipment yard");
+    await page.locator("#asset-register-form button[type=submit]").click();
+    await expect(page.locator("#asset-register-error")).toContainText("must not exceed that invoice amount");
+
+    await page.locator("#asset-cost").fill("25000");
+    await page.locator("#asset-register-form button[type=submit]").click();
+    await expect(page.getByText("WB-COST-001 · Concrete Mixer")).toBeVisible();
+
+    await page.locator("#asset-event-target").selectOption({ label: /WB-COST-001/ });
+    await page.locator("#asset-event-type").selectOption("Maintenance");
+    await page.locator("#asset-event-date").fill("2026-12-05");
+    await page.locator("#asset-event-details").fill("Routine service started");
+    await page.locator("#asset-event-form button[type=submit]").click();
+    await expect(page.getByText(/Status: Under maintenance/).first()).toBeVisible();
+
+    await page.locator("#asset-event-target").selectOption({ label: /WB-COST-001/ });
+    await page.locator("#asset-event-type").selectOption("Maintenance completed");
+    await page.locator("#asset-event-date").fill("2026-12-06");
+    await page.locator("#asset-event-details").fill("Routine service completed and checked");
+    await page.locator("#asset-event-form button[type=submit]").click();
+    await expect(page.getByText(/Status: Active/).first()).toBeVisible();
+    await expect(page.getByText(/Maintenance completed · WB-COST-001/)).toBeVisible();
+  });
+
 });
