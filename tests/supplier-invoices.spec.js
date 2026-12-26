@@ -128,6 +128,10 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
         id: "cash-reversal-1", direction: "Received", amount: 3000, date: "2026-12-04",
         counterparty: "Ceesay Supplies", reference: "REVERSAL cash-1", reversalOf: "cash-1"
       });
+      c.cashTransactions.push({
+        id: "cash-2", direction: "Paid", amount: 1000, date: "2026-12-05",
+        counterparty: "Ceesay Supplies", reference: "PAY-NEW-001"
+      });
       localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
     });
     await page.reload();
@@ -137,6 +141,14 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     await expect(page.getByText("Reversed — excluded from paid balance")).toBeVisible();
     await expect(page.getByText("Allocated from cash ledger").locator("..")).toContainText("D0.00");
     await expect(page.locator("#inv-cash option[value='cash-1']")).toHaveCount(0);
+
+    await page.locator("#inv-cash").selectOption("cash-2");
+    await page.locator("#inv-target").selectOption("inv-reversed");
+    await page.locator("#inv-allocation-amount").fill("1000");
+    await page.locator("#inv-allocation-form button[type=submit]").click();
+    await expect(page.locator("#inv-allocation-error")).toBeEmpty();
+    await expect(page.getByText("Allocated: D1,000.00 · Balance: D3,000.00")).toBeVisible();
+    await expect(page.getByText("Partly reversed")).toBeVisible();
   });
 
 
