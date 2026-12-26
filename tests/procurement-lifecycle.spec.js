@@ -168,4 +168,55 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await page.locator("#inv-form button[type=submit]").click();
     await expect(page.locator("#inv-error")).toContainText("exceeds the value of accepted deliveries");
   });
+
+  test("returns accepted goods against their receipt, deducts stock and excludes initially rejected goods", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.deliveries.push({
+        id: "grn-rejected", number: "GRN-REJECTED", orderId: "po-partial",
+        itemId: "item-1", supplierId: "sup-1", projectId: "p1",
+        estimateId: "estimate-1", estimateLineIndex: 0, technicalSourceId: "tech-1",
+        technicalSourceRevision: "1", technicalSourceRef: "TECH-1",
+        orderedQuantity: 10, acceptedQuantity: 0, rejectedQuantity: 2,
+        quantity: 0, date: "2026-12-02", condition: "Rejected"
+      });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="returns"]').click();
+    await expect(page.locator("#pr-return-receipt option[value='grn-rejected']")).toHaveCount(0);
+    await page.locator("#pr-return-receipt").selectOption("grn-1");
+    await page.locator("#pr-return-quantity").fill("4.01");
+    await page.locator("#pr-return-date").fill("2026-12-04");
+    await page.locator("#pr-return-reason").fill("Damaged goods confirmed after inspection");
+    await page.locator("#pr-return-form button[type=submit]").click();
+    await expect(page.locator("#pr-return-error")).toContainText("cannot exceed the unreturned accepted quantity");
+
+    await page.locator("#pr-return-quantity").fill("2");
+    await page.locator("#pr-return-form button[type=submit]").click();
+    await expect(page.getByText("RET-0001 · Cement")).toBeVisible();
+    const after = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return {
+        stock: c.stockMovements.filter(m => m.itemId === "item-1").reduce((n, m) => n + Number(m.quantity), 0),
+        returns: c.supplierReturns,
+        returnMovements: c.stockMovements.filter(m => m.type === "Supplier return")
+      };
+    });
+    expect(after.stock).toBe(2);
+    expect(after.returns).toHaveLength(1);
+    expect(after.returns[0].receiptId).toBe("grn-1");
+    expect(after.returnMovements).toHaveLength(1);
+    expect(after.returnMovements[0].quantity).toBe(-2);
+
+    await page.locator("#pr-return-receipt").selectOption("grn-1");
+    await page.locator("#pr-return-quantity").fill("3");
+    await page.locator("#pr-return-form button[type=submit]").click();
+    await expect(page.locator("#pr-return-error")).toContainText("cannot exceed the unreturned accepted quantity");
+  });
+
 });
