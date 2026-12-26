@@ -125,3 +125,11 @@ The demo records supplier return and replacement quantities and links them to so
 - Equipment cash reversal validation now requires the reversal date to be on or after the original cash transaction date, matching the shared Finance and supplier-invoice controls.
 - Playwright tamper-state scenarios cover asset count exceeding accepted receipt quantity and rental income incorrectly allocated to a leased asset.
 - These remain local demo integrity checks, not server-side authorization or immutable accounting controls.
+
+
+## Shared invoice / equipment acquisition-cost reconciliation — 26 December 2026
+- The Supplier Invoices integrity gate now independently validates every equipment asset carrying an invoice reference: the invoice must resolve uniquely, match the asset purchase order, use Owned ownership, and carry a finite non-negative acquisition-cost reference.
+- Combined per-unit acquisition-cost references across all assets linked to one invoice must not exceed that invoice's recorded total, including when the Supplier Invoices screen is opened before the Individual Asset Register.
+- This closes a cross-module validation gap where a tampered asset-cost total could be missed by the invoice workflow even though the asset register itself had a separate invoice ceiling check.
+- Added a Playwright tampered-state scenario proving the invoice workflow fails closed when two asset cost references exceed their linked invoice amount.
+- Acquisition-cost references remain unverified allocation references, not verified asset valuations or invoice-line matching.
