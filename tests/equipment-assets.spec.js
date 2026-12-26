@@ -36,6 +36,10 @@ async function seedEquipmentReceipt(page) {
       id: "cash-maint-1", direction: "Paid", amount: 5000, date: "2026-12-07",
       counterparty: "Banjul Plant Hire", reference: "PAY-EQ-001",
       category: "Equipment maintenance", projectId: "p1"
+    }, {
+      id: "cash-rent-1", direction: "Received", amount: 1000, date: "2026-12-08",
+      counterparty: "Client A", reference: "RENT-EQ-001",
+      category: "Equipment rental income", projectId: "p1"
     }];
     c.supplierInvoiceAllocations = [{
       id: "inv-alloc-existing", invoiceId: "inv-eq", cashTransactionId: "cash-maint-1",
@@ -147,8 +151,15 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     expect(allocations.events).toHaveLength(1);
     expect(allocations.events[0].cashTransactionId).toBe("cash-maint-1");
     expect(allocations.events[0].amount).toBe(2000);
-    expect(allocations.cash).toHaveLength(1);
+    expect(allocations.cash).toHaveLength(2);
     expect(allocations.cash[0].amount).toBe(5000);
+    await page.locator("#asset-finance-asset").selectOption({ label: /WB-FIN-002/ });
+    await page.locator("#asset-finance-type").selectOption("Rental income");
+    await page.locator("#asset-finance-cash").selectOption("cash-rent-1");
+    await page.locator("#asset-finance-amount").fill("1000");
+    await page.locator("#asset-finance-details").fill("Short-term mixer hire income");
+    await page.locator("#asset-finance-form button[type=submit]").click();
+    await expect(page.getByText(/Rental income · WB-FIN-002 · D1,000.00/)).toBeVisible();
   });
 
 
