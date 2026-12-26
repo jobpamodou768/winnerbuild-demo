@@ -81,6 +81,7 @@ table{min-width:0}
     <button data-panel="technical"><span class="ico">⌁</span>Technical Workflow</button>
     <button data-panel="clients"><span class="ico">♙</span>Clients</button>
     <button data-panel="finance"><span class="ico">◈</span>Finance</button>
+    <button data-panel="invoices"><span class="ico">▤</span>Supplier Invoices</button>
     <button data-panel="workforce"><span class="ico">♧</span>Workforce</button>
     <button data-panel="schedule"><span class="ico">◷</span>Schedule</button>
     <button data-panel="procurement"><span class="ico">▱</span>Procurement</button>
@@ -116,6 +117,7 @@ table{min-width:0}
     <section class="panel" id="panel-clients"><div class="heading"><div><h1>Clients & Contracts</h1><p>Client records, project relationships and agreement tracking.</p></div></div><div class="card"><p class="muted">Loading client and contract workspace…</p></div></section>
 
     <section class="panel" id="panel-finance"><div class="card"><p class="muted">Loading Finance workspace…</p></div></section>
+    <section class="panel" id="panel-invoices"><div class="card"><p class="muted">Loading supplier invoice workspace…</p></div></section>
     <section class="panel" id="panel-schedule"><div class="heading"><div><h1>Project Schedule & Milestones</h1><p>Plan delivery stages and monitor progress.</p></div></div><div class="card"><p class="muted">Loading project schedule…</p></div></section>
     <section class="panel" id="panel-workforce"><div class="heading"><div><h1>Workforce</h1><p>Workers, attendance, assignments, wages and subcontractors.</p></div></div><div class="card"><h2>Workforce management is planned</h2><p class="muted">Custom employee roles and permissions will be configured by each company owner.</p></div></section>
     <section class="panel" id="panel-procurement"><div class="heading"><div><h1>Procurement</h1><p>Suppliers, purchase orders, material deliveries and stock.</p></div></div><div class="card"><h2>Procurement is planned</h2><p class="muted">Supplier prices will be dated and editable. The app will not assume that saved prices are current market prices.</p></div></section>
@@ -188,8 +190,10 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.
 <script src="./winnerbuild-v03-project-schedule.js"></script>
 <script src="./winnerbuild-v03-procurement-assets.js"></script>
 <script src="./winnerbuild-v03-c109-supplier-evaluation.js"></script>
+<script src="./winnerbuild-v03-finance-integrity.js"></script>
 <script src="./winnerbuild-v03-reports.js"></script>
 <script src="./winnerbuild-v03-finance.js"></script>
+<script src="./winnerbuild-v03-supplier-invoices.js"></script>
 <script src="./winnerbuild-v03-calculator-centre.js"></script>
 <script src="./winnerbuild-v03-setting-out.js"></script>
 <script src="./winnerbuild-v03-precision-centre.js"></script>
@@ -199,4 +203,5 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.
 <script src="./winnerbuild-v03-trade-plan-package.js"></script>
 <script src="./winnerbuild-v03-coordinated-starter-plans.js"></script>
 <script src="./winnerbuild-v03-project-delivery-controls.js"></script>
+<script src="./winnerbuild-v03-equipment-assets.js"></script>
 </body></html>

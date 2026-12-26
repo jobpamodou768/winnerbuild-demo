@@ -1,0 +1,103 @@
+/* WinnerBuild v0.3 — shared finance integrity rules.
+   Browser-demo safeguards only; not tamper-proof accounting or bank verification. */
+(function(){
+"use strict";
+const validDate=s=>{
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(s||"")))return false;
+ const d=new Date(s+"T00:00:00Z");
+ return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s;
+};
+const cents=n=>Math.round(Number(n)*100);
+function validateCash(rows){
+ const issues=[],ids=new Map(),byId=new Map();
+ rows.forEach((x,i)=>{
+  if(!x||typeof x!=="object"){issues.push("Cash row "+(i+1)+" is not a record.");return;}
+  const id=String(x.id||"");
+  if(!id)issues.push("A cash transaction is missing its identifier.");
+  else{ids.set(id,(ids.get(id)||0)+1);byId.set(id,x);}
+  if(!["Received","Paid"].includes(x.direction))issues.push("Cash transaction "+(id||i+1)+" has an invalid direction.");
+  if(!Number.isFinite(Number(x.amount))||Number(x.amount)<=0)issues.push("Cash transaction "+(id||i+1)+" has an invalid amount.");
+  if(!validDate(x.date))issues.push("Cash transaction "+(id||i+1)+" has an invalid date.");
+ });
+ ids.forEach((count,id)=>{if(count!==1)issues.push("Duplicate cash transaction identifier: "+id+".");});
+ rows.forEach(x=>{
+  if(!x||!x.id)return;
+  if(x.reversalOf){
+   const original=byId.get(String(x.reversalOf));
+   if(!original||original===x||original.reversalOf||original.reversedBy!==x.id||
+      original.direction===x.direction||cents(original.amount)!==cents(x.amount)||x.date<original.date)
+    issues.push("Reversal "+x.id+" does not correctly match its original transaction.");
+  }
+  if(x.reversedBy){
+   const reversal=byId.get(String(x.reversedBy));
+   if(!reversal||reversal.reversalOf!==x.id||reversal.direction===x.direction||cents(reversal.amount)!==cents(x.amount)||!validDate(reversal.date)||reversal.date<x.date)
+    issues.push("Original transaction "+x.id+" has an invalid reversal link.");
+  }
+ });
+ return [...new Set(issues)];
+}
+function effectiveCash(rows){
+ const byId=new Map(rows.filter(x=>x&&x.id).map(x=>[String(x.id),x]));
+ const validPair=(original,reversal)=>!!(original&&reversal&&original!==reversal&&
+  !original.reversalOf&&original.reversedBy===reversal.id&&reversal.reversalOf===original.id&&
+  ["Received","Paid"].includes(original.direction)&&["Received","Paid"].includes(reversal.direction)&&
+  original.direction!==reversal.direction&&Number.isFinite(Number(original.amount))&&
+  Number.isFinite(Number(reversal.amount))&&cents(original.amount)>0&&
+  cents(original.amount)===cents(reversal.amount)&&validDate(original.date)&&
+  validDate(reversal.date)&&reversal.date>=original.date);
+ return rows.filter(x=>{
+  if(!x||!x.id)return true;
+  if(x.reversalOf){const original=byId.get(String(x.reversalOf));return !validPair(original,x);}
+  if(x.reversedBy){const reversal=byId.get(String(x.reversedBy));if(validPair(x,reversal))return false;}
+  return true;
+ });
+}
+function snapshot(rows,start,end){
+ return rows.filter(x=>x&&validDate(x.date)&&x.date>=start&&x.date<=end)
+  .slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)))
+  .map(x=>({id:String(x.id),direction:x.direction,amount:cents(x.amount),date:x.date,projectId:String(x.projectId||"")}));
+}
+function assess(record,rows){
+ const issues=validateCash(rows);
+ const current=snapshot(rows,record.startDate,record.endDate);
+ const saved=Array.isArray(record.transactionSnapshot)?record.transactionSnapshot:null;
+ const ids=Array.isArray(record.transactionIds)?record.transactionIds:[];
+ const currentIds=current.map(x=>x.id);
+ const unique=new Set(currentIds);
+ const idSet=new Set(ids.map(String));
+ const missing=ids.filter(id=>!unique.has(String(id))).map(String);
+ const added=currentIds.filter(id=>!idSet.has(id));
+ let changed=[];
+ if(saved){
+  const savedById=new Map(saved.map(x=>[String(x.id),x]));
+  changed=current.filter(x=>{
+   const old=savedById.get(x.id);
+   return !old||old.direction!==x.direction||Number(old.amount)!==x.amount||old.date!==x.date||String(old.projectId||"")!==x.projectId;
+  }).map(x=>x.id);
+  saved.forEach(x=>{if(!unique.has(String(x.id))&&!missing.includes(String(x.id)))missing.push(String(x.id));});
+ }
+ return {stale:issues.length>0||missing.length>0||added.length>0||changed.length>0,missing,added,changed,legacy:!saved,issues};
+}
+function latestPeriods(records){
+ const sorted=records.slice().sort((a,b)=>String(a.created||"").localeCompare(String(b.created||"")));
+ const latest=new Map();
+ sorted.forEach(x=>{if(x&&validDate(x.startDate)&&validDate(x.endDate)&&x.startDate<=x.endDate)
+  latest.set(x.startDate+"|"+x.endDate,x);});
+ return [...latest.values()];
+}
+function build(rows,start,end,opening,closing){
+ const issues=validateCash(rows);
+ if(issues.length)return {ok:false,issues};
+ if(!validDate(start)||!validDate(end)||start>end)return {ok:false,issues:["Enter a valid chronological reconciliation period."]};
+ if(!Number.isFinite(opening)||!Number.isFinite(closing))return {ok:false,issues:["Opening and closing balances must be valid finite numbers."]};
+ const snap=snapshot(rows,start,end);
+ const received=snap.filter(x=>x.direction==="Received").reduce((s,x)=>s+x.amount,0)/100;
+ const paid=snap.filter(x=>x.direction==="Paid").reduce((s,x)=>s+x.amount,0)/100;
+ const expected=Math.round((opening+received-paid)*100)/100;
+ const difference=Math.round((closing-expected)*100)/100;
+ return {ok:true,ledgerReceived:received,ledgerPaid:paid,expectedClosing:expected,difference,
+  status:Math.abs(difference)<0.01?"Matched":"Difference found",
+  transactionIds:snap.map(x=>x.id),transactionSnapshot:snap};
+}
+window.WBFinanceIntegrity={validDate,validateCash,effectiveCash,assess,latestPeriods,build};
+})();

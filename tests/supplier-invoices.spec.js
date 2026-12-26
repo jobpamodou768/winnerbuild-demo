@@ -1,0 +1,239 @@
+const { test, expect } = require("@playwright/test");
+
+async function seedInvoiceScenario(page) {
+  await page.goto("/");
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+    c.suppliers = [{ id: "sup-1", name: "Ceesay Supplies", category: "Building materials" }];
+    c.inventoryItems = [{ id: "item-1", name: "Cement", kind: "Material", unit: "bag" }];
+    c.purchaseOrders = [{
+      id: "po-1", number: "PO-0001", supplierId: "sup-1", itemId: "item-1",
+      projectId: "p1", quantity: 10, unitPrice: 500, date: "2026-12-01",
+      status: "Received", received: 10
+    }];
+    c.deliveries = [{
+      id: "grn-1", number: "GRN-0001", orderId: "po-1", itemId: "item-1",
+      supplierId: "sup-1", projectId: "p1", acceptedQuantity: 10,
+      rejectedQuantity: 0, quantity: 10, date: "2026-12-02", condition: "Accepted"
+    }];
+    c.cashTransactions = [{
+      id: "cash-1", direction: "Paid", amount: 3000, date: "2026-12-03",
+      counterparty: "Ceesay Supplies", category: "Project materials", projectId: "p1"
+    }];
+    localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+  await expect(page.getByRole("heading", { name: "Supplier Invoices & Payments" })).toBeVisible();
+}
+
+test.describe("WinnerBuild supplier invoice and payment allocation", () => {
+  test("records invoice only up to accepted delivery value and allocates existing cash", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.locator("#inv-order").selectOption("po-1");
+    await page.locator("#inv-reference").fill("INV-001");
+    await page.locator("#inv-date").fill("2026-12-02");
+    await page.locator("#inv-due").fill("2026-12-20");
+    await page.locator("#inv-amount").fill("4000");
+    await page.locator("#inv-form button[type=submit]").click();
+    await expect(page.getByText("INV-001 · D4,000.00")).toBeVisible();
+
+    await page.locator("#inv-cash").selectOption("cash-1");
+    await page.locator("#inv-target").selectOption({ label: /INV-001/ });
+    await page.locator("#inv-allocation-amount").fill("2500");
+    await page.locator("#inv-allocation-form button[type=submit]").click();
+    await expect(page.getByText("Allocated: D2,500.00 · Balance: D1,500.00")).toBeVisible();
+    await expect(page.getByText("D2,500.00 allocated")).toBeVisible();
+  });
+
+  test("blocks invoice amount above accepted delivery value", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.locator("#inv-order").selectOption("po-1");
+    await page.locator("#inv-reference").fill("INV-OVER");
+    await page.locator("#inv-date").fill("2026-12-02");
+    await page.locator("#inv-amount").fill("5000.01");
+    await page.locator("#inv-form button[type=submit]").click();
+    await expect(page.locator("#inv-error")).toContainText("exceeds the value of accepted deliveries");
+  });
+
+  test("blocks allocations above remaining invoice or cash balances", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.locator("#inv-order").selectOption("po-1");
+    await page.locator("#inv-reference").fill("INV-002");
+    await page.locator("#inv-date").fill("2026-12-02");
+    await page.locator("#inv-amount").fill("4000");
+    await page.locator("#inv-form button[type=submit]").click();
+    await page.locator("#inv-cash").selectOption("cash-1");
+    await page.locator("#inv-target").selectOption({ label: /INV-002/ });
+    await page.locator("#inv-allocation-amount").fill("2500");
+    await page.locator("#inv-allocation-form button[type=submit]").click();
+    await page.locator("#inv-cash").selectOption("cash-1");
+    await page.locator("#inv-target").selectOption({ label: /INV-002/ });
+    await page.locator("#inv-allocation-amount").fill("600");
+    await page.locator("#inv-allocation-form button[type=submit]").click();
+    await expect(page.locator("#inv-allocation-error")).toContainText("exceeds the remaining unallocated cash payment");
+  });
+  test("reserves cash already allocated to equipment costs before supplier invoice payment", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.equipmentAssets = [{
+        id: "asset-1", tag: "WB-GEN-001", itemId: "generator-1", orderId: "po-eq",
+        receiptId: "grn-eq", registeredDate: "2026-12-02", ownership: "Owned",
+        condition: "Good", status: "Active", location: "Main yard"
+      }];
+      c.equipmentAssetFinancialEvents = [{
+        id: "asset-cost-1", assetId: "asset-1", type: "Repair cost",
+        date: "2026-12-03", cashTransactionId: "cash-1", amount: 1500,
+        details: "Generator repair"
+      }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.getByRole("heading", { name: "Supplier Invoices & Payments" })).toBeVisible();
+    await page.locator("#inv-order").selectOption("po-1");
+    await page.locator("#inv-reference").fill("INV-CROSS-001");
+    await page.locator("#inv-date").fill("2026-12-02");
+    await page.locator("#inv-amount").fill("4000");
+    await page.locator("#inv-form button[type=submit]").click();
+
+    await page.locator("#inv-cash").selectOption("cash-1");
+    await page.locator("#inv-target").selectOption({ label: /INV-CROSS-001/ });
+    await page.locator("#inv-allocation-amount").fill("1600");
+    await page.locator("#inv-allocation-form button[type=submit]").click();
+    await expect(page.locator("#inv-allocation-error")).toContainText("remaining unallocated cash payment");
+
+    await page.locator("#inv-allocation-amount").fill("1500");
+    await page.locator("#inv-allocation-form button[type=submit]").click();
+    await expect(page.getByText("Cash allocated: D1,500.00 · Credits: D0.00 · Balance due: D3,500.00")).toBeVisible();
+  });
+  test("keeps reversed supplier payment allocations in history but removes them from paid balance", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierInvoices = [{
+        id: "inv-reversed", supplierId: "sup-1", orderId: "po-1", itemId: "item-1",
+        reference: "INV-REVERSED", invoiceDate: "2026-12-02", amount: 4000, currency: "GMD"
+      }];
+      c.supplierInvoiceAllocations = [{
+        id: "allocation-reversed", invoiceId: "inv-reversed", cashTransactionId: "cash-1",
+        supplierId: "sup-1", amount: 2500
+      }];
+      c.cashTransactions[0].reversedBy = "cash-reversal-1";
+      c.cashTransactions.push({
+        id: "cash-reversal-1", direction: "Received", amount: 3000, date: "2026-12-04",
+        counterparty: "Ceesay Supplies", reference: "REVERSAL cash-1", reversalOf: "cash-1"
+      });
+      c.cashTransactions.push({
+        id: "cash-2", direction: "Paid", amount: 1000, date: "2026-12-05",
+        counterparty: "Ceesay Supplies", reference: "PAY-NEW-001"
+      });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.getByText("INV-REVERSED · D4,000.00")).toBeVisible();
+    await expect(page.getByText("Payment reversed")).toBeVisible();
+    await expect(page.getByText("Reversed — excluded from paid balance")).toBeVisible();
+    await expect(page.getByText("Allocated from cash ledger").locator("..")).toContainText("D0.00");
+    await expect(page.locator("#inv-cash option[value='cash-1']")).toHaveCount(0);
+
+    await page.locator("#inv-cash").selectOption("cash-2");
+    await page.locator("#inv-target").selectOption("inv-reversed");
+    await page.locator("#inv-allocation-amount").fill("1000");
+    await page.locator("#inv-allocation-form button[type=submit]").click();
+    await expect(page.locator("#inv-allocation-error")).toBeEmpty();
+    await expect(page.getByText("Cash allocated: D1,000.00 · Credits: D0.00 · Balance due: D3,000.00")).toBeVisible();
+    await expect(page.getByText("Partly reversed")).toBeVisible();
+  });
+
+
+  test("caps supplier credit notes at the invoice balance and does not create cash", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.locator("#inv-order").selectOption("po-1");
+    await page.locator("#inv-reference").fill("INV-CREDIT-001");
+    await page.locator("#inv-date").fill("2026-12-02");
+    await page.locator("#inv-amount").fill("5000");
+    await page.locator("#inv-form button[type=submit]").click();
+
+    const before = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.cashTransactions.length;
+    });
+    await page.locator("#inv-credit-invoice").selectOption({ index: 1 });
+    await page.locator("#inv-credit-reference").fill("CN-001");
+    await page.locator("#inv-credit-date").fill("2026-12-04");
+    await page.locator("#inv-credit-amount").fill("2000.01");
+    await page.locator("#inv-credit-reason").fill("Returned damaged bags agreed with supplier");
+    await page.locator("#inv-credit-form button[type=submit]").click();
+    await expect(page.locator("#inv-credit-error")).toContainText("exceeds the invoice balance");
+
+    await page.locator("#inv-credit-amount").fill("2000");
+    await page.locator("#inv-credit-form button[type=submit]").click();
+    await expect(page.getByText("CN-001 · D2,000.00")).toBeVisible();
+    await expect(page.getByText(/Cash allocated: D3,000.00 · Credits: D2,000.00 · Balance due: D0.00/)).toBeVisible();
+    const after = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return { cashCount: c.cashTransactions.length, notes: c.supplierCreditNotes };
+    });
+    expect(after.cashCount).toBe(before);
+    expect(after.notes).toHaveLength(1);
+  });
+
+
+  test("blocks a credit note linked to a return from a different item chain", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierInvoices = [{ id: "inv-chain", reference: "INV-CHAIN", supplierId: "sup-1",
+        orderId: "po-1", itemId: "item-1", invoiceDate: "2026-12-02", amount: 4000,
+        currency: "GMD" }];
+      c.supplierReturns = [{ id: "ret-chain", number: "RET-CHAIN", receiptId: "grn-1",
+        receiptNumber: "GRN-0001", orderId: "po-1", supplierId: "sup-1",
+        itemId: "different-item", projectId: "p1", quantity: 1,
+        date: "2026-12-03", reason: "Returned goods", inspector: "Storekeeper" }];
+      c.supplierCreditNotes = [{ id: "cn-chain", invoiceId: "inv-chain", supplierId: "sup-1",
+        supplierReturnId: "ret-chain", reference: "CN-CHAIN", creditDate: "2026-12-04",
+        amount: 100, currency: "GMD", reason: "Supplier credit for returned goods",
+        approvalStatus: "Pending" }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.locator(".inv-warning")).toContainText("original receipt, return chain");
+  });
+
+
+
+  test("fails closed when equipment acquisition-cost references exceed their linked invoice", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierInvoices = [{ id: "inv-cost", reference: "INV-COST", supplierId: "sup-1",
+        orderId: "po-1", itemId: "item-1", invoiceDate: "2026-12-02", amount: 4000,
+        currency: "GMD" }];
+      c.equipmentAssets = [
+        { id: "asset-cost-1", tag: "WB-COST-001", itemId: "item-1", orderId: "po-1",
+          receiptId: "grn-1", registeredDate: "2026-12-03", ownership: "Owned",
+          condition: "Good", status: "Active", location: "Main yard", invoiceId: "inv-cost", acquisitionCost: 2500 },
+        { id: "asset-cost-2", tag: "WB-COST-002", itemId: "item-1", orderId: "po-1",
+          receiptId: "grn-1", registeredDate: "2026-12-03", ownership: "Owned",
+          condition: "Good", status: "Active", location: "Main yard", invoiceId: "inv-cost", acquisitionCost: 2000 }
+      ];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.locator(".inv-warning")).toContainText("asset acquisition-cost references");
+    await expect(page.locator("#inv-allocation-form button[type=submit]")).toBeDisabled();
+  });
+
+});
