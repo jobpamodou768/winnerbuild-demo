@@ -116,6 +116,39 @@ test.describe("WinnerBuild finance integrity", () => {
     expect(latest).toContain("other");
   });
 
+  test("reports and project cash headroom exclude validly reversed payments", async ({ page }) => {
+    await page.evaluate(() => {
+      const demo = {
+        activeCompany: "co-reversal",
+        companies: [{
+          id: "co-reversal",
+          name: "Reversal Reporting Workspace",
+          projects: [{ id: "p1", name: "Reversal test project", value: 50000, status: "Active" }],
+          cashTransactions: [
+            { id: "paid-reversed", direction: "Paid", amount: 2500, date: "2026-01-01", projectId: "p1", reversedBy: "cash-reversal" },
+            { id: "cash-reversal", direction: "Received", amount: 2500, date: "2026-01-02", projectId: "p1", reversalOf: "paid-reversed" },
+            { id: "paid-active", direction: "Paid", amount: 1000, date: "2026-01-03", projectId: "p1" }
+          ],
+          financeObligations: [],
+          projectBudgets: [{ id: "budget-1", projectId: "p1", amount: 20000 }],
+          estimates: [], clients: [], contracts: [], workers: [], assignments: [],
+          attendance: [], payRecords: [], suppliers: [], inventoryItems: [],
+          purchaseOrders: [], deliveries: [], assetAllocations: [], stockMovements: [],
+          workProgressRecords: [], projectMilestones: [], financeReconciliations: []
+        }]
+      };
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(demo));
+    });
+    await page.reload();
+    await page.locator('[data-panel="reports"]').click();
+    const finance = page.locator(".ri-section").filter({ hasText: "Finance summary" });
+    await expect(finance.getByText("Unreversed cash paid")).toBeVisible();
+    await expect(finance).toContainText("D1,000");
+    const lifecycle = page.locator(".ri-section").filter({ hasText: "Project financial lifecycle" });
+    await expect(lifecycle).toContainText("D1,000");
+    await expect(lifecycle).toContainText("D19,000");
+  });
+
   test("renders lifecycle and equipment controls without combining commitments", async ({ page }) => {
     await page.evaluate(() => {
       const demo = {
