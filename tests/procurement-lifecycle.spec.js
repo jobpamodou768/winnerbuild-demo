@@ -286,6 +286,8 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     expect(fullyRejected.movements).toHaveLength(1);
     expect(fullyRejected.audit.at(-1).acceptedQuantity).toBe(0);
     expect(fullyRejected.audit.at(-1).rejectionReason).toContain("failed inspection");
+    await expect(page.getByText("Outstanding replacement:", { exact: false })).toBeVisible();
+    await expect(page.getByText("Partially fulfilled", { exact: false })).toBeVisible();
 
     await page.locator("#pr-replacement-return").selectOption({ index: 1 });
     await page.locator("#pr-replacement-quantity").fill("1");
@@ -308,6 +310,8 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     expect(finalReplacementState.replacements).toHaveLength(3);
     expect(finalReplacementState.movements).toHaveLength(2);
     expect(finalReplacementState.movements.reduce((n,m) => n + Number(m.quantity),0)).toBe(2);
+    await expect(page.getByText("Fulfilled by accepted replacement", { exact: false })).toBeVisible();
+    await expect(page.getByText("Replacement quantity outstanding", { exact: false })).toBeVisible();
   });
 
   test("links supplier credit notes only to returns from the invoice supplier and purchase order", async ({ page }) => {
