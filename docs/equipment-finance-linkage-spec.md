@@ -114,3 +114,14 @@ Supplier returns are recorded only against an original delivery receipt that con
 Replacement deliveries are recorded against a specific supplier return. Cumulative replacement quantities cannot exceed the quantity returned. A replacement creates a linked positive stock movement and an audit event, but does not increase the original purchase-order received total or create a second supplier invoice liability. This preserves the original procurement and invoice history while restoring stock when replacement goods physically arrive.
 
 The demo records supplier return and replacement quantities and links them to source receipts/returns. It does not implement supplier-return authorization, collection/transport evidence, supplier dispute workflow, supplier-issued credit-note verification, credit-note-to-return automatic matching, refunds, replacement quality acceptance approvals, or server-side transactional enforcement. Supplier credit notes remain separate records linked to supplier invoices; they reduce invoice balance due and do not create cash movements. A credit note should be reconciled by a responsible officer against the relevant supplier return and supporting supplier document before operational accounting use.
+
+
+## Additional whole-procurement cross-record controls — 26 December 2026
+- Individual equipment assets are validated against exactly one original delivery receipt and purchase order; the receipt supplier must agree with the purchase order supplier.
+- Asset registration dates cannot predate the accepted delivery receipt.
+- The number of saved individual assets registered against a receipt cannot exceed that receipt's accepted quantity, even if browser storage is manually altered after registration.
+- Supplier-invoice links on assets must resolve to exactly one invoice for the same purchase order.
+- Equipment financial history validates ownership compatibility: rental income and disposal proceeds require Owned assets; rental expenses require Leased or Client-owned assets. These ownership checks do not infer historical asset status from the asset's current status.
+- Equipment cash reversal validation now requires the reversal date to be on or after the original cash transaction date, matching the shared Finance and supplier-invoice controls.
+- Playwright tamper-state scenarios cover asset count exceeding accepted receipt quantity and rental income incorrectly allocated to a leased asset.
+- These remain local demo integrity checks, not server-side authorization or immutable accounting controls.
