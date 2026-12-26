@@ -105,6 +105,30 @@ test.describe("WinnerBuild finance integrity", () => {
     expect(result.changed.changed).toContain("one");
   });
 
+  test("Finance summary and project budget exclude a validly reversed payment", async ({ page }) => {
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.projects = [{ id: "p-reverse", name: "Reversal budget test", status: "Active" }];
+      c.cashTransactions = [
+        { id: "paid-reversed", direction: "Paid", amount: 2500, date: "2026-01-01", projectId: "p-reverse", reversedBy: "cash-reversal" },
+        { id: "cash-reversal", direction: "Received", amount: 2500, date: "2026-01-02", projectId: "p-reverse", reversalOf: "paid-reversed" },
+        { id: "paid-active", direction: "Paid", amount: 1000, date: "2026-01-03", projectId: "p-reverse" }
+      ];
+      c.financeObligations = [];
+      c.projectBudgets = [{ id: "budget-reverse", projectId: "p-reverse", amount: 20000 }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.locator('[data-panel="finance"]').click();
+    const finance = page.locator("#panel-finance");
+    await expect(finance).toContainText("Unreversed payments");
+    await expect(finance).toContainText("D1,000");
+    await finance.locator('[data-fin-tab="budgets"]').click();
+    await expect(finance).toContainText("Cash paid entries: D1,000");
+    await expect(finance).toContainText("Remaining: D19,000");
+  });
+
   test("uses only the latest saved version of each period", async ({ page }) => {
     const latest = await page.evaluate(() => WBFinanceIntegrity.latestPeriods([
       { id: "old", startDate: "2026-01-01", endDate: "2026-01-31", created: "2026-02-01T10:00:00Z" },
