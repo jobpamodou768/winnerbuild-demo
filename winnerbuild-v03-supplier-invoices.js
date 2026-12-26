@@ -24,8 +24,9 @@ const acceptedForOrder=o=>{
  }
  return acceptedTotal>Number(o.quantity)+0.000001?NaN:value;
 };
-const invoicePaid=i=>allocations().filter(a=>a.invoiceId===i.id).reduce((sum,a)=>sum+cents(a.amount),0);
-const paymentAllocated=c=>allocations().filter(a=>a.cashTransactionId===c.id).reduce((sum,a)=>sum+cents(a.amount),0);
+const validAllocation=a=>{const i=invoices().find(x=>x.id===a.invoiceId),c=cashEntry(a.cashTransactionId);return !!(i&&c&&c.direction==="Paid"&&!c.reversalOf&&!c.reversedBy&&validDate(c.date)&&Number.isInteger(cents(a.amount))&&cents(a.amount)>0&&a.supplierId===i.supplierId&&(!c.counterparty||String(c.counterparty).trim().toLowerCase()===String(supplier(i.supplierId)?.name||"").trim().toLowerCase()));};
+const invoicePaid=i=>allocations().filter(a=>a.invoiceId===i.id&&validAllocation(a)).reduce((sum,a)=>sum+cents(a.amount),0);
+const paymentAllocated=c=>allocations().filter(a=>a.cashTransactionId===c.id&&validAllocation(a)).reduce((sum,a)=>sum+cents(a.amount),0);
 const audit=(action,type,id,detail)=>{const rows=arr("financeAuditEvents");rows.push({id:uid(),action,recordType:type,recordId:id,detail:String(detail||"").slice(0,180),at:new Date().toISOString()});};
 const fmtDate=s=>esc(s||"Not recorded");
 function validHistory(){
