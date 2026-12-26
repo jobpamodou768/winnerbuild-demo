@@ -22,7 +22,7 @@ const acceptedForOrder=o=>{
   ids.add(r.id);numbers.add(r.number);acceptedTotal+=accepted;
   value+=Math.round(accepted*Number(o.unitPrice)*100);
  }
- return acceptedTotal>Number(o.quantity)+0.000001?NaN:value;
+ const received=Number(o.received??0),quantity=Number(o.quantity),status=o.status,expected=received===0?"Ordered":received>=quantity?"Received":"Partially received",statusValid=status==="Draft"&&received===0||status==="Cancelled"&&received===0||status==="Closed"&&received>0&&received<quantity||status===expected;\n if(!Number.isFinite(received)||received<0||received>quantity||!statusValid||Math.abs(acceptedTotal-received)>0.000001||acceptedTotal>quantity+0.000001)return NaN;\n return value;
 };
 const cashState=c=>{if(!c||!validDate(c.date)||!Number.isInteger(cents(c.amount))||cents(c.amount)<=0)return "invalid";if(c.reversalOf){const original=cashEntry(c.reversalOf);return original&&original.reversedBy===c.id&&original.direction!==c.direction&&cents(original.amount)===cents(c.amount)&&c.date>=original.date?"reversal":"invalid";}if(!c.reversedBy)return "active";const r=cashEntry(c.reversedBy);return r&&r.reversalOf===c.id&&r.direction!==c.direction&&cents(r.amount)===cents(c.amount)&&validDate(r.date)&&r.date>=c.date?"reversed":"invalid";};
 const validAllocation=a=>{const i=invoices().find(x=>x.id===a.invoiceId),c=cashEntry(a.cashTransactionId);return !!(i&&c&&c.direction==="Paid"&&(cashState(c)==="active"||cashState(c)==="reversed")&&Number.isInteger(cents(a.amount))&&cents(a.amount)>0&&cents(a.amount)<=cents(c.amount)&&a.supplierId===i.supplierId&&(!c.counterparty||String(c.counterparty).trim().toLowerCase()===String(supplier(i.supplierId)?.name||"").trim().toLowerCase()));};
