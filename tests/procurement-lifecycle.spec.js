@@ -1,0 +1,129 @@
+const { test, expect } = require("@playwright/test");
+
+async function seedPartialOrder(page) {
+  await page.goto("/");
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+    c.projects = [{ id: "p1", name: "Partial delivery project", status: "Active" }];
+    c.suppliers = [{ id: "sup-1", name: "Reliable Building Supplies", category: "Building materials" }];
+    c.inventoryItems = [{ id: "item-1", name: "Cement", kind: "Material", unit: "bag", reorder: 0 }];
+    c.purchaseOrders = [{
+      id: "po-partial", number: "PO-0001", supplierId: "sup-1", itemId: "item-1",
+      projectId: "p1", quantity: 10, received: 4, unitPrice: 500, date: "2026-12-01",
+      status: "Partially received", estimateId: "estimate-1", estimateLineIndex: 0,
+      technicalSourceId: "tech-1", technicalSourceRevision: "1", technicalSourceRef: "TECH-1"
+    }];
+    c.deliveries = [{
+      id: "grn-1", number: "GRN-0001", orderId: "po-partial", itemId: "item-1",
+      supplierId: "sup-1", projectId: "p1", estimateId: "estimate-1",
+      estimateLineIndex: 0, technicalSourceId: "tech-1", technicalSourceRevision: "1",
+      technicalSourceRef: "TECH-1", orderedQuantity: 10, acceptedQuantity: 4,
+      rejectedQuantity: 0, quantity: 4, date: "2026-12-02", condition: "Accepted"
+    }];
+    c.stockMovements = [{
+      id: "move-1", itemId: "item-1", quantity: 4, type: "Delivery receipt",
+      date: "2026-12-02", projectId: "p1", orderId: "po-partial", receiptId: "grn-1",
+      receiptNumber: "GRN-0001", estimateId: "estimate-1", estimateLineIndex: 0,
+      technicalSourceId: "tech-1", technicalSourceRevision: "1", technicalSourceRef: "TECH-1"
+    }];
+    c.estimates = [{
+      id: "estimate-1", title: "Approved estimate", status: "Ready for review",
+      procurementApprovedAt: "2026-12-01T00:00:00.000Z",
+      items: [{ description: "Cement", qty: 10, unit: "bag", sourceId: "tech-1",
+        sourceProjectId: "p1", sourceRef: "TECH-1", sourceRevision: "1" }]
+    }];
+    c.technicalRecords = [{
+      id: "tech-1", projectId: "p1", sourceRef: "TECH-1", revision: "1",
+      quantity: 10, unit: "bag", estimateReviewStatus: "Accepted"
+    }];
+    c.supplierInvoices = [];
+    localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /Procurement/ }).click();
+  await page.locator('[data-pr-tab="orders"]').click();
+}
+
+test.describe("WinnerBuild purchase-order lifecycle", () => {
+  test("closes only the unreceived balance while retaining accepted goods and invoice eligibility", async ({ page }) => {
+    await seedPartialOrder(page);
+    page.on("dialog", dialog => dialog.accept("Supplier confirmed the remaining quantity will not be delivered."));
+    await expect(page.getByText("Remaining commitment: D3,000")).toBeVisible();
+    await page.getByRole("button", { name: "Close remaining quantity" }).click();
+
+    const order = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return { order: c.purchaseOrders[0], receipts: c.deliveries, audit: c.procurementAuditEvents };
+    });
+    expect(order.order.status).toBe("Closed");
+    expect(order.order.received).toBe(4);
+    expect(order.order.statusReason).toContain("remaining quantity");
+    expect(order.order.statusHistory.at(-1).from).toBe("Partially received");
+    expect(order.order.statusHistory.at(-1).to).toBe("Closed");
+    expect(order.receipts).toHaveLength(1);
+    expect(order.audit).toHaveLength(1);
+
+    await expect(page.getByText("Remaining commitment: D0")).toBeVisible();
+    await page.locator('[data-pr-tab="receipts"]').click();
+    await expect(page.locator("#pr-r-order option[value='po-partial']")).toHaveCount(0);
+
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.locator("#inv-order option[value='po-partial']")).toHaveCount(1);
+  });
+
+  test("allows a draft order to be issued and cancelled orders require a reason", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.suppliers = [{ id: "sup-1", name: "Supplier A" }];
+      c.inventoryItems = [{ id: "item-1", name: "Cement", kind: "Material", unit: "bag" }];
+      c.purchaseOrders = [
+        { id: "draft-issue", number: "PO-DRAFT-1", supplierId: "sup-1", itemId: "item-1",
+          projectId: "p1", quantity: 5, received: 0, unitPrice: 400, date: "2026-12-01", status: "Draft" },
+        { id: "draft-cancel", number: "PO-DRAFT-2", supplierId: "sup-1", itemId: "item-1",
+          projectId: "p1", quantity: 3, received: 0, unitPrice: 400, date: "2026-12-01", status: "Draft" }
+      ];
+      c.deliveries = [];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="orders"]').click();
+    await page.getByRole("button", { name: "Issue order" }).click();
+
+    page.on("dialog", dialog => dialog.accept("Client changed the scope before delivery."));
+    await page.getByRole("button", { name: "Cancel draft" }).click();
+    const statuses = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.purchaseOrders.map(x => ({ status: x.status, reason: x.statusReason }));
+    });
+    expect(statuses.map(x => x.status)).toEqual(["Ordered", "Cancelled"]);
+    expect(statuses[1].reason).toContain("scope");
+  });
+
+  test("blocks partial closure when accepted receipt totals do not match the order", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.deliveries[0].acceptedQuantity = 3;
+      c.deliveries[0].quantity = 3;
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="orders"]').click();
+    await page.getByRole("button", { name: "Close remaining quantity" }).click();
+    await expect(page.getByText(/do not reconcile/i)).toBeVisible();
+    const status = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.purchaseOrders[0].status;
+    });
+    expect(status).toBe("Partially received");
+  });
+});
