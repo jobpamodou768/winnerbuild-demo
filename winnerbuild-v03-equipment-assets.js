@@ -15,8 +15,8 @@ const allUnique=(rows,key)=>{const seen=new Set();return rows.every(x=>{const v=
 const cents=n=>Math.round(Number(n)*100);
 const invoiceCostAllocated=id=>assets().filter(a=>a.invoiceId===id&&Number.isFinite(Number(a.acquisitionCost))).reduce((n,a)=>n+cents(a.acquisitionCost),0);
 const cashTransaction=id=>cashTransactions().find(x=>x.id===id);
-const cashState=c=>{if(!c||c.reversalOf||!validDate(c.date)||!Number.isInteger(cents(c.amount))||cents(c.amount)<=0)return "invalid";if(!c.reversedBy)return "active";const r=cashTransaction(c.reversedBy);return r&&r.reversalOf===c.id&&r.direction!==c.direction&&cents(r.amount)===cents(c.amount)&&validDate(r.date)?"reversed":"invalid";};
-const cashCommitted=id=>{const cash=cashTransaction(id);if(cashState(cash)==="reversed")return 0;if(cashState(cash)!=="active")return Infinity;const rows=[...invoiceAllocations().filter(x=>x.cashTransactionId===id),...financialEvents().filter(x=>x.cashTransactionId===id)];if(rows.some(x=>!Number.isInteger(cents(x.amount))||cents(x.amount)<=0))return Infinity;return rows.reduce((n,x)=>n+cents(x.amount),0);};
+const cashState=c=>{if(!c||!validDate(c.date)||!Number.isInteger(cents(c.amount))||cents(c.amount)<=0)return "invalid";if(c.reversalOf){const original=cashTransaction(c.reversalOf);return original&&original.reversedBy===c.id&&original.direction!==c.direction&&cents(original.amount)===cents(c.amount)?"reversal":"invalid";}if(!c.reversedBy)return "active";const r=cashTransaction(c.reversedBy);return r&&r.reversalOf===c.id&&r.direction!==c.direction&&cents(r.amount)===cents(c.amount)&&validDate(r.date)?"reversed":"invalid";};
+const cashCommitted=id=>{const cash=cashTransaction(id);if(cashState(cash)==="reversed"||cashState(cash)==="reversal")return 0;if(cashState(cash)!=="active")return Infinity;const rows=[...invoiceAllocations().filter(x=>x.cashTransactionId===id),...financialEvents().filter(x=>x.cashTransactionId===id)];if(rows.some(x=>!Number.isInteger(cents(x.amount))||cents(x.amount)<=0))return Infinity;return rows.reduce((n,x)=>n+cents(x.amount),0);};
 const financeDirections={"Maintenance cost":"Paid","Repair cost":"Paid","Rental expense":"Paid","Operating cost":"Paid","Rental income":"Received","Disposal proceeds":"Received"};
 let active=false;
 function addTab(){
@@ -35,7 +35,7 @@ function validAssetData(){
  const financeIds=new Set();
  for(const x of financialEvents()){
   const a=assets().find(y=>y.id===x.assetId),cash=cashTransaction(x.cashTransactionId),direction=financeDirections[x.type];
-  if(!x.id||financeIds.has(x.id)||!a||!cash||!direction||cash.direction!==direction||cashState(cash)==="invalid"||x.date!==cash.date||!Number.isInteger(cents(x.amount))||cents(x.amount)<=0||!String(x.details||"").trim())return "An equipment financial record has an invalid asset, cash transaction, direction, date, amount or details.";
+  if(!x.id||financeIds.has(x.id)||!a||!cash||!direction||cash.direction!==direction||cashState(cash)==="invalid"||x.date!==cash.date||!Number.isInteger(cents(x.amount))||cents(x.amount)<=0||cents(x.amount)>cents(cash.amount)||!String(x.details||"").trim())return "An equipment financial record has an invalid asset, cash transaction, direction, date, amount or details.";
   financeIds.add(x.id);
  }
  for(const cash of cashTransactions())if(cashCommitted(cash.id)>cents(cash.amount))return "An existing cash transaction is over-allocated across supplier invoices and equipment costs. Reconcile it before continuing.";
