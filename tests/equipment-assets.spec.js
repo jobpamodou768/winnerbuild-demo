@@ -315,5 +315,28 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await expect(page.locator("#asset-register-form button[type=submit]")).toBeDisabled();
   });
 
+  test("rejects rental income allocated to leased equipment in saved history", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.equipmentAssets = [{
+        id: "leased-asset-history", tag: "WB-LEASED-HISTORY", itemId: "eq-1",
+        orderId: "po-eq", receiptId: "grn-eq", ownership: "Leased", condition: "Good",
+        location: "Main yard", status: "Active", registeredDate: "2026-12-03"
+      }];
+      c.equipmentAssetFinancialEvents = [{
+        id: "invalid-leased-income", assetId: "leased-asset-history", type: "Rental income",
+        date: "2026-12-08", cashTransactionId: "cash-rent-1", amount: 500, details: "Tampered rental income"
+      }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="asset-register"]').click();
+    await expect(page.locator(".inv-warning")).toContainText("invalid asset, ownership, cash transaction");
+    await expect(page.locator("#asset-finance-form button[type=submit]")).toBeDisabled();
+  });
+
 
 });
