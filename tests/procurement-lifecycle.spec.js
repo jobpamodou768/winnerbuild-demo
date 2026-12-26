@@ -191,6 +191,8 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await page.locator("#pr-return-receipt").selectOption("grn-1");
     await page.locator("#pr-return-quantity").fill("4.01");
     await page.locator("#pr-return-date").fill("2026-12-04");
+    await page.locator("#pr-return-inspector").fill("Site Storekeeper");
+    await page.locator("#pr-return-evidence").fill("PHOTO-RET-001");
     await page.locator("#pr-return-reason").fill("Damaged goods confirmed after inspection");
     await page.locator("#pr-return-form button[type=submit]").click();
     await expect(page.locator("#pr-return-error")).toContainText("cannot exceed the unreturned accepted quantity");
@@ -223,6 +225,7 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await page.locator("#pr-replacement-accepted").fill("2.01");
     await page.locator("#pr-replacement-rejected").fill("0");
     await page.locator("#pr-replacement-date").fill("2026-12-05");
+    await page.locator("#pr-replacement-inspector").fill("Site Storekeeper");
     await page.locator("#pr-replacement-notes").fill("Replacement bags inspected and accepted");
     await page.locator("#pr-replacement-form button[type=submit]").click();
     await expect(page.locator("#pr-replacement-error")).toContainText("cannot exceed the outstanding quantity");
@@ -233,6 +236,8 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await expect(page.locator("#pr-replacement-error")).toContainText("must exactly equal");
     await page.locator("#pr-replacement-accepted").fill("1");
     await page.locator("#pr-replacement-rejected").fill("1");
+    await page.locator("#pr-replacement-rejection").fill("One bag damaged on inspection");
+    await page.locator("#pr-replacement-evidence").fill("PHOTO-RPL-001");
     await page.locator("#pr-replacement-form button[type=submit]").click();
     await expect(page.getByText("RPL-0001 · Cement")).toBeVisible();
     const replacementResult = await page.evaluate(() => {
@@ -257,6 +262,7 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await page.locator("#pr-replacement-accepted").fill("1");
     await page.locator("#pr-replacement-rejected").fill("0");
     await page.locator("#pr-replacement-date").fill("2026-12-06");
+    await page.locator("#pr-replacement-inspector").fill("Site Storekeeper");
     await page.locator("#pr-replacement-notes").fill("Replacement for rejected unit inspected and accepted");
     await page.locator("#pr-replacement-form button[type=submit]").click();
     const finalReplacementState = await page.evaluate(() => {
