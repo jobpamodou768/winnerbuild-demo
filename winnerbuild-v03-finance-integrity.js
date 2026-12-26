@@ -25,16 +25,32 @@ function validateCash(rows){
   if(x.reversalOf){
    const original=byId.get(String(x.reversalOf));
    if(!original||original===x||original.reversalOf||original.reversedBy!==x.id||
-      original.direction===x.direction||cents(original.amount)!==cents(x.amount))
+      original.direction===x.direction||cents(original.amount)!==cents(x.amount)||x.date<original.date)
     issues.push("Reversal "+x.id+" does not correctly match its original transaction.");
   }
   if(x.reversedBy){
    const reversal=byId.get(String(x.reversedBy));
-   if(!reversal||reversal.reversalOf!==x.id)
+   if(!reversal||reversal.reversalOf!==x.id||reversal.direction===x.direction||cents(reversal.amount)!==cents(x.amount)||!validDate(reversal.date)||reversal.date<x.date)
     issues.push("Original transaction "+x.id+" has an invalid reversal link.");
   }
  });
  return [...new Set(issues)];
+}
+function effectiveCash(rows){
+ const byId=new Map(rows.filter(x=>x&&x.id).map(x=>[String(x.id),x]));
+ const validPair=(original,reversal)=>!!(original&&reversal&&original!==reversal&&
+  !original.reversalOf&&original.reversedBy===reversal.id&&reversal.reversalOf===original.id&&
+  ["Received","Paid"].includes(original.direction)&&["Received","Paid"].includes(reversal.direction)&&
+  original.direction!==reversal.direction&&Number.isFinite(Number(original.amount))&&
+  Number.isFinite(Number(reversal.amount))&&cents(original.amount)>0&&
+  cents(original.amount)===cents(reversal.amount)&&validDate(original.date)&&
+  validDate(reversal.date)&&reversal.date>=original.date);
+ return rows.filter(x=>{
+  if(!x||!x.id)return true;
+  if(x.reversalOf){const original=byId.get(String(x.reversalOf));return !validPair(original,x);}
+  if(x.reversedBy){const reversal=byId.get(String(x.reversedBy));if(validPair(x,reversal))return false;}
+  return true;
+ });
 }
 function snapshot(rows,start,end){
  return rows.filter(x=>x&&validDate(x.date)&&x.date>=start&&x.date<=end)
@@ -83,5 +99,5 @@ function build(rows,start,end,opening,closing){
   status:Math.abs(difference)<0.01?"Matched":"Difference found",
   transactionIds:snap.map(x=>x.id),transactionSnapshot:snap};
 }
-window.WBFinanceIntegrity={validDate,validateCash,assess,latestPeriods,build};
+window.WBFinanceIntegrity={validDate,validateCash,effectiveCash,assess,latestPeriods,build};
 })();
