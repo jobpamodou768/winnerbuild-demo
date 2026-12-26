@@ -15,7 +15,8 @@ const allUnique=(rows,key)=>{const seen=new Set();return rows.every(x=>{const v=
 const cents=n=>Math.round(Number(n)*100);
 const invoiceCostAllocated=id=>assets().filter(a=>a.invoiceId===id&&Number.isFinite(Number(a.acquisitionCost))).reduce((n,a)=>n+cents(a.acquisitionCost),0);
 const cashTransaction=id=>cashTransactions().find(x=>x.id===id);
-const cashCommitted=id=>{const rows=[...invoiceAllocations().filter(x=>x.cashTransactionId===id),...financialEvents().filter(x=>x.cashTransactionId===id)];if(rows.some(x=>!Number.isInteger(cents(x.amount))||cents(x.amount)<=0))return Infinity;return rows.reduce((n,x)=>n+cents(x.amount),0);};
+const cashState=c=>{if(!c||c.reversalOf||!validDate(c.date)||!Number.isInteger(cents(c.amount))||cents(c.amount)<=0)return "invalid";if(!c.reversedBy)return "active";const r=cashTransaction(c.reversedBy);return r&&r.reversalOf===c.id&&r.direction!==c.direction&&cents(r.amount)===cents(c.amount)&&validDate(r.date)?"reversed":"invalid";};
+const cashCommitted=id=>{const cash=cashTransaction(id);if(cashState(cash)==="reversed")return 0;if(cashState(cash)!=="active")return Infinity;const rows=[...invoiceAllocations().filter(x=>x.cashTransactionId===id),...financialEvents().filter(x=>x.cashTransactionId===id)];if(rows.some(x=>!Number.isInteger(cents(x.amount))||cents(x.amount)<=0))return Infinity;return rows.reduce((n,x)=>n+cents(x.amount),0);};
 const financeDirections={"Maintenance cost":"Paid","Repair cost":"Paid","Rental expense":"Paid","Operating cost":"Paid","Rental income":"Received","Disposal proceeds":"Received"};
 let active=false;
 function addTab(){
@@ -34,7 +35,7 @@ function validAssetData(){
  const financeIds=new Set();
  for(const x of financialEvents()){
   const a=assets().find(y=>y.id===x.assetId),cash=cashTransaction(x.cashTransactionId),direction=financeDirections[x.type];
-  if(!x.id||financeIds.has(x.id)||!a||!cash||!direction||cash.direction!==direction||cash.reversalOf||cash.reversedBy||!validDate(cash.date)||x.date!==cash.date||!Number.isInteger(cents(x.amount))||cents(x.amount)<=0||!String(x.details||"").trim())return "An equipment financial record has an invalid asset, cash transaction, direction, date, amount or details.";
+  if(!x.id||financeIds.has(x.id)||!a||!cash||!direction||cash.direction!==direction||cashState(cash)==="invalid"||x.date!==cash.date||!Number.isInteger(cents(x.amount))||cents(x.amount)<=0||!String(x.details||"").trim())return "An equipment financial record has an invalid asset, cash transaction, direction, date, amount or details.";
   financeIds.add(x.id);
  }
  for(const cash of cashTransactions())if(cashCommitted(cash.id)>cents(cash.amount))return "An existing cash transaction is over-allocated across supplier invoices and equipment costs. Reconcile it before continuing.";
@@ -61,7 +62,7 @@ function assetRows(){
 }
 function financialRows(){
  if(!financialEvents().length)return '<p class="pr-empty">No equipment costs or income linked to Finance cash entries yet.</p>';
- return financialEvents().slice().reverse().map(x=>{const a=assets().find(y=>y.id===x.assetId),cash=cashTransaction(x.cashTransactionId);return '<article class="pr-item"><h3>'+esc(x.type)+' · '+esc(a?.tag||"Asset unavailable")+' · '+money(x.amount)+'</h3><div class="pr-meta">'+esc(x.date)+' · Finance entry: '+esc(cash?.reference||cash?.id||"Unavailable")+' · '+esc(cash?.counterparty||"Party not specified")+'<br>'+esc(x.details)+'</div></article>';}).join("");
+ return financialEvents().slice().reverse().map(x=>{const a=assets().find(y=>y.id===x.assetId),cash=cashTransaction(x.cashTransactionId),state=cashState(cash);return '<article class="pr-item"><h3>'+esc(x.type)+' · '+esc(a?.tag||"Asset unavailable")+' · '+money(x.amount)+'</h3><div class="pr-meta">'+esc(x.date)+' · Finance entry: '+esc(cash?.reference||cash?.id||"Unavailable")+' · '+esc(cash?.counterparty||"Party not specified")+'<br>'+esc(x.details)+'<br>'+(state==="reversed"?"<strong>Payment/receipt reversed — excluded from active totals</strong>":state==="invalid"?"<strong>Finance link needs review</strong>":"Active cash allocation")+'</div></article>';}).join("");
 }
 function financialCashOptions(type){const direction=financeDirections[type];return cashTransactions().filter(x=>x.direction===direction&&!x.reversalOf&&!x.reversedBy&&validDate(x.date)&&Number.isInteger(cents(x.amount))&&cents(x.amount)>0&&cents(x.amount)-cashCommitted(x.id)>0).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.date)+' · '+esc(x.counterparty||"Party not specified")+' · '+money(cents(x.amount)-cashCommitted(x.id))+' remaining · '+esc(x.reference||x.id)+'</option>').join("");}
 function eventRows(){
