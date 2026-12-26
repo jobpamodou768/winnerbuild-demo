@@ -13,16 +13,16 @@ const cents=n=>Math.round(Number(n)*100), money=n=>"D"+(Number(n||0)/100).toLoca
 const supplier=id=>suppliers().find(x=>x.id===id), item=id=>items().find(x=>x.id===id);
 const order=id=>orders().find(x=>x.id===id), cashEntry=id=>cash().find(x=>x.id===id);
 const acceptedForOrder=o=>{
- if(!o||!Number.isFinite(Number(o.unitPrice))||Number(o.unitPrice)<0)return NaN;
+ if(!o||!Number.isFinite(Number(o.unitPrice))||Number(o.unitPrice)<0||!Number.isFinite(Number(o.quantity))||Number(o.quantity)<=0)return NaN;
  const rows=receipts().filter(r=>r.orderId===o.id),ids=new Set(),numbers=new Set();
- let value=0;
+ let value=0,acceptedTotal=0;
  for(const r of rows){
   const accepted=Number(r.acceptedQuantity??r.quantity??0),rejected=Number(r.rejectedQuantity??r.rejected??0);
-  if(!r.id||ids.has(r.id)||receipts().filter(x=>x.id===r.id).length!==1||!r.number||numbers.has(r.number)||r.itemId!==o.itemId||r.supplierId!==o.supplierId||String(r.projectId||"")!==String(o.projectId||"")||!validDate(r.date)||!Number.isFinite(accepted)||accepted<0||!Number.isFinite(rejected)||rejected<0||accepted+rejected<=0||!["Accepted","Rejected"].includes(r.condition)||r.condition==="Accepted"&&(!(accepted>0)||rejected!==0)||r.condition==="Rejected"&&(accepted!==0||!(rejected>0)))return NaN;
-  ids.add(r.id);numbers.add(r.number);
+  if(!r.id||ids.has(r.id)||receipts().filter(x=>x.id===r.id).length!==1||!r.number||numbers.has(r.number)||receipts().filter(x=>x.number===r.number).length!==1||r.itemId!==o.itemId||r.supplierId!==o.supplierId||String(r.projectId||"")!==String(o.projectId||"")||!validDate(r.date)||!Number.isFinite(accepted)||accepted<0||!Number.isFinite(rejected)||rejected<0||accepted+rejected<=0||Math.abs(accepted-Number(r.quantity??accepted))>0.000001||!["Accepted","Rejected"].includes(r.condition)||r.condition==="Accepted"&&(!(accepted>0)||rejected!==0)||r.condition==="Rejected"&&(accepted!==0||!(rejected>0)))return NaN;
+  ids.add(r.id);numbers.add(r.number);acceptedTotal+=accepted;
   value+=Math.round(accepted*Number(o.unitPrice)*100);
  }
- return value;
+ return acceptedTotal>Number(o.quantity)+0.000001?NaN:value;
 };
 const invoicePaid=i=>allocations().filter(a=>a.invoiceId===i.id).reduce((sum,a)=>sum+cents(a.amount),0);
 const paymentAllocated=c=>allocations().filter(a=>a.cashTransactionId===c.id).reduce((sum,a)=>sum+cents(a.amount),0);
