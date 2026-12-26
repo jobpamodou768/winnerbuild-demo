@@ -37,11 +37,12 @@ function validateCash(rows){
  return [...new Set(issues)];
 }
 function snapshot(rows,start,end){
- return rows.filter(x=>x.date>=start&&x.date<=end)
+ return rows.filter(x=>x&&validDate(x.date)&&x.date>=start&&x.date<=end)
   .slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)))
   .map(x=>({id:String(x.id),direction:x.direction,amount:cents(x.amount),date:x.date,projectId:String(x.projectId||"")}));
 }
 function assess(record,rows){
+ const issues=validateCash(rows);
  const current=snapshot(rows,record.startDate,record.endDate);
  const saved=Array.isArray(record.transactionSnapshot)?record.transactionSnapshot:null;
  const ids=Array.isArray(record.transactionIds)?record.transactionIds:[];
@@ -59,7 +60,7 @@ function assess(record,rows){
   }).map(x=>x.id);
   saved.forEach(x=>{if(!unique.has(String(x.id))&&!missing.includes(String(x.id)))missing.push(String(x.id));});
  }
- return {stale:missing.length>0||added.length>0||changed.length>0,missing,added,changed,legacy:!saved};
+ return {stale:issues.length>0||missing.length>0||added.length>0||changed.length>0,missing,added,changed,legacy:!saved,issues};
 }
 function latestPeriods(records){
  const sorted=records.slice().sort((a,b)=>String(a.created||"").localeCompare(String(b.created||"")));
