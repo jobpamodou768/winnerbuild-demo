@@ -291,9 +291,12 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await page.locator("#pr-replacement-quantity").fill("1");
     await page.locator("#pr-replacement-accepted").fill("1");
     await page.locator("#pr-replacement-rejected").fill("0");
-    await page.locator("#pr-replacement-date").fill("2026-12-08");
+    await page.locator("#pr-replacement-date").fill("2026-12-06");
     await page.locator("#pr-replacement-inspector").fill("Site Storekeeper");
     await page.locator("#pr-replacement-notes").fill("Replacement for rejected unit inspected and accepted");
+    await page.locator("#pr-replacement-form button[type=submit]").click();
+    await expect(page.locator("#pr-replacement-error")).toContainText("cannot be dated before an earlier replacement");
+    await page.locator("#pr-replacement-date").fill("2026-12-08");
     await page.locator("#pr-replacement-form button[type=submit]").click();
     const finalReplacementState = await page.evaluate(() => {
       const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
