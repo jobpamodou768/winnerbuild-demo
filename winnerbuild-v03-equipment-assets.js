@@ -34,7 +34,7 @@ function validAssetData(){
  const financeIds=new Set();
  for(const x of financialEvents()){
   const a=assets().find(y=>y.id===x.assetId),cash=cashTransaction(x.cashTransactionId),direction=financeDirections[x.type];
-  if(!x.id||financeIds.has(x.id)||!a||!cash||!direction||cash.direction!==direction||cash.reversalOf||cash.reversedBy||!validDate(cash.date)||x.date!==cash.date||!Number.isInteger(cents(x.amount))||cents(x.amount)<=0||a.status==="Disposed"&&x.type!=="Disposal proceeds"||x.type==="Disposal proceeds"&&a.status!=="Disposed"||!String(x.details||"").trim())return "An equipment financial record has an invalid asset, cash transaction, direction, date, amount or details.";
+  if(!x.id||financeIds.has(x.id)||!a||!cash||!direction||cash.direction!==direction||cash.reversalOf||cash.reversedBy||!validDate(cash.date)||x.date!==cash.date||!Number.isInteger(cents(x.amount))||cents(x.amount)<=0||!String(x.details||"").trim())return "An equipment financial record has an invalid asset, cash transaction, direction, date, amount or details.";
   financeIds.add(x.id);
  }
  for(const cash of cashTransactions())if(cashCommitted(cash.id)>cents(cash.amount))return "An existing cash transaction is over-allocated across supplier invoices and equipment costs. Reconcile it before continuing.";
