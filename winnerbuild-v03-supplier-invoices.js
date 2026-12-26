@@ -1,0 +1,107 @@
+/* WinnerBuild supplier invoices and payment allocations — local demo only. */
+(function(){
+"use strict";
+const panel=document.getElementById("panel-invoices");if(!panel)return;
+const $=id=>document.getElementById(id), companyData=()=>company();
+const arr=k=>{if(!Array.isArray(companyData()[k]))companyData()[k]=[];return companyData()[k];};
+const invoices=()=>arr("supplierInvoices"), allocations=()=>arr("supplierInvoiceAllocations");
+const cash=()=>arr("cashTransactions"), orders=()=>arr("purchaseOrders"), receipts=()=>arr("deliveries"), suppliers=()=>arr("suppliers"), items=()=>arr("inventoryItems");
+const uid=()=> "inv-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
+const esc=s=>String(s??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
+const validDate=s=>!!window.WBFinanceIntegrity&&window.WBFinanceIntegrity.validDate(s);
+const cents=n=>Math.round(Number(n)*100), money=n=>"D"+(Number(n||0)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const supplier=id=>suppliers().find(x=>x.id===id), item=id=>items().find(x=>x.id===id);
+const order=id=>orders().find(x=>x.id===id), cashEntry=id=>cash().find(x=>x.id===id);
+const acceptedForOrder=o=>receipts().filter(r=>r.orderId===o.id&&r.itemId===o.itemId&&r.supplierId===o.supplierId).reduce((sum,r)=>sum+cents(Number(r.acceptedQuantity??r.quantity??0)),0);
+const invoicePaid=i=>allocations().filter(a=>a.invoiceId===i.id).reduce((sum,a)=>sum+cents(a.amount),0);
+const paymentAllocated=c=>allocations().filter(a=>a.cashTransactionId===c.id).reduce((sum,a)=>sum+cents(a.amount),0);
+const audit=(action,type,id,detail)=>{const rows=arr("financeAuditEvents");rows.push({id:uid(),action,recordType:type,recordId:id,detail:String(detail||"").slice(0,180),at:new Date().toISOString()});};
+const fmtDate=s=>esc(s||"Not recorded");
+function validHistory(){
+ const ids=new Set(), refs=new Set();
+ for(const i of invoices()){
+  if(!i.id||ids.has(i.id)||!supplier(i.supplierId)||!order(i.orderId)||!validDate(i.invoiceDate)||!Number.isInteger(cents(i.amount))||cents(i.amount)<=0||!String(i.reference||"").trim())return "An existing invoice has a duplicate ID or invalid supplier, order, date, reference or amount.";
+  const key=i.supplierId+"|"+String(i.reference).trim().toLowerCase();if(refs.has(key))return "Duplicate supplier invoice references exist. Reconcile the invoice register before continuing.";ids.add(i.id);refs.add(key);
+ }
+ const allocIds=new Set();
+ for(const a of allocations()){
+  const i=invoices().find(x=>x.id===a.invoiceId),c=cashEntry(a.cashTransactionId);
+  if(!a.id||allocIds.has(a.id)||!i||!c||c.direction!=="Paid"||c.reversalOf||c.reversedBy||!validDate(c.date)||!Number.isInteger(cents(a.amount))||cents(a.amount)<=0)return "An existing payment allocation has an invalid invoice, cash entry, amount or duplicate ID.";
+  allocIds.add(a.id);
+ }
+ for(const i of invoices())if(invoicePaid(i)>cents(i.amount))return "An invoice has allocations above its recorded amount.";
+ for(const c of cash())if(paymentAllocated(c)>cents(c.amount))return "A cash payment has allocations above its recorded amount.";
+ return "";
+}
+function eligibleOrders(){
+ return orders().filter(o=>{
+  const s=supplier(o.supplierId),it=item(o.itemId),accepted=acceptedForOrder(o);
+  const already=invoices().filter(i=>i.orderId===o.id).reduce((n,i)=>n+cents(i.amount),0);
+  return s&&it&&validDate(o.date)&&Number.isFinite(Number(o.unitPrice))&&Number(o.unitPrice)>=0&&accepted>already&&o.status!=="Cancelled";
+ });
+}
+function invoiceRows(){
+ if(!invoices().length)return '<p class="inv-empty">No supplier invoices recorded yet.</p>';
+ return invoices().slice().reverse().map(i=>{
+  const paid=invoicePaid(i),total=cents(i.amount),bad=allocations().some(a=>a.invoiceId===i.id&&(()=>{const c=cashEntry(a.cashTransactionId);return !c||c.reversalOf||c.reversedBy||c.direction!=="Paid";})());
+  const status=bad?"Payment link needs review":paid===0?"Unpaid":paid>=total?"Paid in full":"Part-paid";
+  return '<article class="inv-record"><div><strong>'+esc(i.reference)+' · '+money(total)+'</strong><small>'+esc(supplier(i.supplierId)?.name||"Supplier unavailable")+' · '+esc(item(order(i.orderId)?.itemId)?.name||"Item unavailable")+'</small><small>Invoice '+fmtDate(i.invoiceDate)+' · Due '+fmtDate(i.dueDate)+' · PO '+esc(order(i.orderId)?.number||"Unavailable")+'</small><small>Allocated: '+money(paid)+' · Balance: '+money(Math.max(0,total-paid))+'</small></div><span class="inv-tag">'+status+'</span></article>';
+ }).join("");
+}
+function allocationRows(){
+ if(!allocations().length)return '<p class="inv-empty">No invoice payment allocations yet.</p>';
+ return allocations().slice().reverse().map(a=>{
+  const i=invoices().find(x=>x.id===a.invoiceId),c=cashEntry(a.cashTransactionId),problem=!i||!c||c.reversalOf||c.reversedBy||c.direction!=="Paid";
+  return '<article class="inv-record"><div><strong>'+money(cents(a.amount))+' allocated</strong><small>Invoice: '+esc(i?.reference||"Missing invoice")+' · Cash entry: '+esc(c?.id||"Missing cash entry")+'</small><small>Recorded payment date: '+fmtDate(c?.date)+' · '+(problem?"Review required":"Linked to existing cash ledger entry")+'</small></div><span class="inv-tag">'+(problem?"Exception":"Linked")+'</span></article>';
+ }).join("");
+}
+function render(){
+ const issue=validHistory(),eligible=eligibleOrders(),paid=cash().filter(c=>c.direction==="Paid"&&!c.reversalOf&&!c.reversedBy&&validDate(c.date)&&Number.isFinite(Number(c.amount))&&cents(c.amount)>paymentAllocated(c));
+ const orderOptions=eligible.map(o=>{const left=acceptedForOrder(o)-invoices().filter(i=>i.orderId===o.id).reduce((n,i)=>n+cents(i.amount),0);return '<option value="'+esc(o.id)+'">'+esc(o.number)+' · '+esc(supplier(o.supplierId)?.name)+' · '+esc(item(o.itemId)?.name)+' · uninvoiced accepted value '+money(left)+'</option>';}).join("");
+ const invoiceOptions=invoices().filter(i=>cents(i.amount)>invoicePaid(i)).map(i=>'<option value="'+esc(i.id)+'">'+esc(i.reference)+' · balance '+money(cents(i.amount)-invoicePaid(i))+'</option>').join("");
+ const cashOptions=paid.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.date)+' · '+esc(c.counterparty||"Supplier / party not specified")+' · unallocated '+money(cents(c.amount)-paymentAllocated(c))+' · '+esc(c.id)+'</option>').join("");
+ panel.innerHTML='<div class="heading"><div><h1>Supplier Invoices & Payments</h1><p>Match supplier bills to accepted deliveries and link actual recorded cash payments.</p></div></div><div class="notice"><strong>Local prototype only:</strong> This register is not an accounting system, tax invoice verifier or bank connection. It does not prove an invoice is genuine or a payment settled. Do not enter confidential live financial data.</div>'+
+ (issue?'<div class="inv-warning" role="alert">'+esc(issue)+'</div>':'')+
+ '<div class="inv-grid"><section class="card"><h2>Supplier invoice register</h2><div class="inv-list">'+invoiceRows()+'</div></section><section class="card"><h2>Record supplier invoice</h2><form id="inv-form">'+
+ '<div class="field"><label for="inv-order">Purchase order with accepted deliveries *</label><select id="inv-order" required><option value="">Choose a purchase order</option>'+orderOptions+'</select></div>'+
+ '<div class="field"><label for="inv-reference">Supplier invoice reference *</label><input id="inv-reference" required maxlength="100"></div>'+
+ '<div class="field"><label for="inv-date">Invoice date *</label><input id="inv-date" type="date" required></div>'+
+ '<div class="field"><label for="inv-due">Due date</label><input id="inv-due" type="date"></div>'+
+ '<div class="field"><label for="inv-amount">Invoice amount (GMD) *</label><input id="inv-amount" type="number" min="0.01" step="0.01" required></div>'+
+ '<div class="field"><label for="inv-notes">Review notes</label><textarea id="inv-notes" maxlength="400"></textarea></div>'+
+ '<p class="inv-note">The invoice must reference a saved purchase order and cannot exceed the value of accepted deliveries not already invoiced. Supplier identity comes from that order.</p><div class="form-actions"><button class="btn primary" type="submit" '+(issue||!eligible.length?'disabled':'')+'>Save invoice</button></div><p id="inv-error" class="inv-note" role="status"></p></form></section></div>'+
+ '<div class="inv-grid" style="margin-top:14px"><section class="card"><h2>Payment allocation history</h2><div class="inv-list">'+allocationRows()+'</div></section><section class="card"><h2>Allocate an existing cash payment</h2><form id="inv-allocation-form">'+
+ '<div class="field"><label for="inv-cash">Recorded cash payment *</label><select id="inv-cash" required><option value="">Choose an unallocated payment</option>'+cashOptions+'</select></div>'+
+ '<div class="field"><label for="inv-target">Supplier invoice *</label><select id="inv-target" required><option value="">Choose an outstanding invoice</option>'+invoiceOptions+'</select></div>'+
+ '<div class="field"><label for="inv-allocation-amount">Amount to allocate (GMD) *</label><input id="inv-allocation-amount" type="number" min="0.01" step="0.01" required></div>'+
+ '<p class="inv-note">This links an existing Paid cash-ledger entry; it does not create another payment. A single payment may be split across invoices by making separate allocations, subject to its remaining unallocated amount.</p><div class="form-actions"><button class="btn primary" type="submit" '+(issue||!paid.length||!invoiceOptions?'disabled':'')+'>Save allocation</button></div><p id="inv-allocation-error" class="inv-note" role="status"></p></form></section></div>';
+}
+panel.addEventListener("submit",e=>{
+ const f=e.target;if(!(f instanceof HTMLFormElement))return;
+ if(f.id==="inv-form"){
+  e.preventDefault();const error=$("inv-error"),problem=validHistory();if(problem){error.textContent=problem;return;}
+  const o=order($("inv-order").value),reference=$("inv-reference").value.trim(),invoiceDate=$("inv-date").value,dueDate=$("inv-due").value,amount=Number($("inv-amount").value);
+  if(!o||!supplier(o.supplierId)||!item(o.itemId)||!validDate(invoiceDate)||(dueDate&&!validDate(dueDate))||dueDate&&dueDate<invoiceDate||!reference||!Number.isFinite(amount)||amount<=0){error.textContent="Check the purchase order, invoice reference, dates and positive amount.";return;}
+  if(invoices().some(i=>i.supplierId===o.supplierId&&String(i.reference||"").trim().toLowerCase()===reference.toLowerCase())){error.textContent="This supplier invoice reference already exists. Review the existing invoice instead of duplicating it.";return;}
+  const accepted=acceptedForOrder(o),already=invoices().filter(i=>i.orderId===o.id).reduce((n,i)=>n+cents(i.amount),0),requested=cents(amount);
+  if(!Number.isInteger(requested)||requested<=0||requested>accepted-already){error.textContent="Invoice amount exceeds the value of accepted deliveries that have not yet been invoiced.";return;}
+  if(!validDate(o.date)||!Number.isFinite(Number(o.unitPrice))||Number(o.unitPrice)<0||!Number.isFinite(accepted)||accepted<=0){error.textContent="The linked order or accepted delivery history is inconsistent. Review procurement records first.";return;}
+  const x={id:uid(),supplierId:o.supplierId,orderId:o.id,projectId:o.projectId||"",itemId:o.itemId,reference,invoiceDate,dueDate,amount:requested/100,currency:"GMD",notes:$("inv-notes").value.trim(),created:new Date().toISOString()};
+  invoices().push(x);audit("Recorded supplier invoice","Supplier invoice",x.id,reference+" · "+money(requested));save();render();return;
+ }
+ if(f.id==="inv-allocation-form"){
+  e.preventDefault();const error=$("inv-allocation-error"),problem=validHistory();if(problem){error.textContent=problem;return;}
+  const c=cashEntry($("inv-cash").value),i=invoices().find(x=>x.id===$("inv-target").value),amount=Number($("inv-allocation-amount").value),requested=cents(amount);
+  if(!c||!i||c.direction!=="Paid"||c.reversalOf||c.reversedBy||!validDate(c.date)||!Number.isFinite(Number(c.amount))||!Number.isInteger(requested)||requested<=0){error.textContent="Choose a valid unreversed recorded cash payment and an outstanding invoice, then enter a positive amount.";return;}
+  if(c.counterparty&&supplier(i.supplierId)&&String(c.counterparty).trim().toLowerCase()!==String(supplier(i.supplierId).name||"").trim().toLowerCase()){error.textContent="The cash payment party does not match the invoice supplier. Review the payment record; do not force a mismatched allocation.";return;}
+  const cashLeft=cents(c.amount)-paymentAllocated(c),invoiceLeft=cents(i.amount)-invoicePaid(i);
+  if(requested>cashLeft||requested>invoiceLeft){error.textContent="Allocation exceeds the remaining unallocated cash payment or the invoice balance.";return;}
+  const x={id:uid(),cashTransactionId:c.id,invoiceId:i.id,supplierId:i.supplierId,amount:requested/100,currency:"GMD",created:new Date().toISOString()};
+  allocations().push(x);audit("Allocated cash payment to supplier invoice","Payment allocation",x.id,money(requested)+" · cash "+c.id+" · invoice "+i.reference);save();render();return;
+ }
+});
+const style=document.createElement("style");style.textContent=".inv-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr);gap:14px;margin-top:14px}.inv-grid .card h2{font-size:15px;margin:0 0 12px}.inv-list{display:grid;gap:9px}.inv-record{display:flex;justify-content:space-between;gap:10px;padding:11px;border:1px solid var(--line);border-radius:10px}.inv-record>div{min-width:0}.inv-record strong,.inv-record small{display:block;overflow-wrap:anywhere}.inv-record small{font-size:11px;color:var(--muted);margin-top:4px}.inv-tag{font-size:10px;background:#edf1f5;padding:5px 7px;border-radius:7px;white-space:nowrap;height:max-content}.inv-empty,.inv-note{font-size:11px;color:var(--muted);line-height:1.55}.inv-empty{text-align:center;padding:16px}.inv-warning{margin:12px 0;padding:12px;border:1px solid #d8a65b;border-radius:9px;background:#fff8e9;color:#735a25;font-size:12px}@media(max-width:760px){.inv-grid{grid-template-columns:1fr}.inv-record{padding:9px}.inv-tag{white-space:normal}}";document.head.appendChild(style);
+const oldShow=window.showPanel;window.showPanel=function(name){oldShow(name);if(name==="invoices")render();};
+const oldRender=window.render;window.render=function(){oldRender();if(panel.classList.contains("active"))render();};
+render();
+})();
