@@ -24,11 +24,14 @@ const acceptedForOrder=o=>{
  }
  return acceptedTotal>Number(o.quantity)+0.000001?NaN:value;
 };
-const validAllocation=a=>{const i=invoices().find(x=>x.id===a.invoiceId),c=cashEntry(a.cashTransactionId);return !!(i&&c&&c.direction==="Paid"&&!c.reversalOf&&!c.reversedBy&&validDate(c.date)&&Number.isInteger(cents(a.amount))&&cents(a.amount)>0&&a.supplierId===i.supplierId&&(!c.counterparty||String(c.counterparty).trim().toLowerCase()===String(supplier(i.supplierId)?.name||"").trim().toLowerCase()));};
-const invoicePaid=i=>allocations().filter(a=>a.invoiceId===i.id&&validAllocation(a)).reduce((sum,a)=>sum+cents(a.amount),0);
+const cashState=c=>{if(!c||c.reversalOf||!validDate(c.date)||!Number.isInteger(cents(c.amount))||cents(c.amount)<=0)return "invalid";if(!c.reversedBy)return "active";const r=cashEntry(c.reversedBy);return r&&r.reversalOf===c.id&&r.direction!==c.direction&&cents(r.amount)===cents(c.amount)&&validDate(r.date)?"reversed":"invalid";};
+const validAllocation=a=>{const i=invoices().find(x=>x.id===a.invoiceId),c=cashEntry(a.cashTransactionId);return !!(i&&c&&c.direction==="Paid"&&cashState(c)!=="invalid"&&Number.isInteger(cents(a.amount))&&cents(a.amount)>0&&a.supplierId===i.supplierId&&(!c.counterparty||String(c.counterparty).trim().toLowerCase()===String(supplier(i.supplierId)?.name||"").trim().toLowerCase()));};
+const allocationActive=a=>{const c=cashEntry(a.cashTransactionId);return validAllocation(a)&&cashState(c)==="active";};
+const invoicePaid=i=>allocations().filter(a=>a.invoiceId===i.id&&allocationActive(a)).reduce((sum,a)=>sum+cents(a.amount),0);
 const assetCashDirections={"Maintenance cost":"Paid","Repair cost":"Paid","Rental expense":"Paid","Operating cost":"Paid","Rental income":"Received","Disposal proceeds":"Received"};
-const validAssetCashEvent=e=>{const a=equipmentAssets().find(x=>x.id===e.assetId),c=cashEntry(e.cashTransactionId),direction=assetCashDirections[e.type];return !!(a&&c&&direction&&c.direction===direction&&!c.reversalOf&&!c.reversedBy&&validDate(c.date)&&Number.isInteger(cents(c.amount))&&cents(c.amount)>0&&e.date===c.date&&Number.isInteger(cents(e.amount))&&cents(e.amount)>0&&String(e.details||"").trim());};
-const paymentAllocated=c=>allocations().filter(a=>a.cashTransactionId===c.id&&validAllocation(a)).reduce((sum,a)=>sum+cents(a.amount),0)+assetCashEvents().filter(e=>e.cashTransactionId===c.id).reduce((sum,e)=>sum+(Number.isInteger(cents(e.amount))&&cents(e.amount)>0?cents(e.amount):Infinity),0);
+const validAssetCashEvent=e=>{const a=equipmentAssets().find(x=>x.id===e.assetId),c=cashEntry(e.cashTransactionId),direction=assetCashDirections[e.type];return !!(a&&c&&direction&&c.direction===direction&&cashState(c)!=="invalid"&&e.date===c.date&&Number.isInteger(cents(e.amount))&&cents(e.amount)>0&&String(e.details||"").trim());};
+const assetCashActive=e=>{const c=cashEntry(e.cashTransactionId);return validAssetCashEvent(e)&&cashState(c)==="active";};
+const paymentAllocated=c=>cashState(c)==="active"?(allocations().filter(a=>a.cashTransactionId===c.id&&allocationActive(a)).reduce((sum,a)=>sum+cents(a.amount),0)+assetCashEvents().filter(e=>e.cashTransactionId===c.id).reduce((sum,e)=>sum+(assetCashActive(e)?cents(e.amount):Infinity),0)):0;
 const audit=(action,type,id,detail)=>{const rows=arr("financeAuditEvents");rows.push({id:uid(),action,recordType:type,recordId:id,detail:String(detail||"").slice(0,180),at:new Date().toISOString()});};
 const fmtDate=s=>esc(s||"Not recorded");
 function validHistory(){
@@ -58,23 +61,23 @@ function eligibleOrders(){
 function invoiceRows(){
  if(!invoices().length)return '<p class="inv-empty">No supplier invoices recorded yet.</p>';
  return invoices().slice().reverse().map(i=>{
-  const paid=invoicePaid(i),total=cents(i.amount),bad=allocations().some(a=>a.invoiceId===i.id&&(()=>{const c=cashEntry(a.cashTransactionId);return !c||c.reversalOf||c.reversedBy||c.direction!=="Paid";})());
-  const status=bad?"Payment link needs review":paid===0?"Unpaid":paid>=total?"Paid in full":"Part-paid";
+  const paid=invoicePaid(i),total=cents(i.amount),bad=allocations().some(a=>a.invoiceId===i.id&&(!validAllocation(a)||cashState(cashEntry(a.cashTransactionId))==="invalid")),reversed=allocations().some(a=>a.invoiceId===i.id&&cashState(cashEntry(a.cashTransactionId))==="reversed");
+  const status=bad?"Payment link needs review":reversed&&paid===0?"Payment reversed":reversed?"Partly reversed":paid===0?"Unpaid":paid>=total?"Paid in full":"Part-paid";
   return '<article class="inv-record"><div><strong>'+esc(i.reference)+' · '+money(total)+'</strong><small>'+esc(supplier(i.supplierId)?.name||"Supplier unavailable")+' · '+esc(item(order(i.orderId)?.itemId)?.name||"Item unavailable")+'</small><small>Invoice '+fmtDate(i.invoiceDate)+' · Due '+fmtDate(i.dueDate)+' · PO '+esc(order(i.orderId)?.number||"Unavailable")+'</small><small>Allocated: '+money(paid)+' · Balance: '+money(Math.max(0,total-paid))+'</small></div><span class="inv-tag">'+status+'</span></article>';
  }).join("");
 }
 function allocationRows(){
  if(!allocations().length)return '<p class="inv-empty">No invoice payment allocations yet.</p>';
  return allocations().slice().reverse().map(a=>{
-  const i=invoices().find(x=>x.id===a.invoiceId),c=cashEntry(a.cashTransactionId),problem=!i||!c||c.reversalOf||c.reversedBy||c.direction!=="Paid";
-  return '<article class="inv-record"><div><strong>'+money(cents(a.amount))+' allocated</strong><small>Invoice: '+esc(i?.reference||"Missing invoice")+' · Cash entry: '+esc(c?.id||"Missing cash entry")+'</small><small>Recorded payment date: '+fmtDate(c?.date)+' · '+(problem?"Review required":"Linked to existing cash ledger entry")+'</small></div><span class="inv-tag">'+(problem?"Exception":"Linked")+'</span></article>';
+  const i=invoices().find(x=>x.id===a.invoiceId),c=cashEntry(a.cashTransactionId),state=cashState(c),problem=!i||!validAllocation(a)||state==="invalid",label=state==="reversed"?"Reversed — excluded from paid balance":problem?"Review required":"Linked to existing cash ledger entry";
+  return '<article class="inv-record"><div><strong>'+money(cents(a.amount))+' allocated</strong><small>Invoice: '+esc(i?.reference||"Missing invoice")+' · Cash entry: '+esc(c?.id||"Missing cash entry")+'</small><small>Recorded payment date: '+fmtDate(c?.date)+' · '+label+'</small></div><span class="inv-tag">'+(state==="reversed"?"Reversed":problem?"Exception":"Linked")+'</span></article>';
  }).join("");
 }
 function render(){
- const issue=validHistory(),eligible=eligibleOrders(),paid=cash().filter(c=>c.direction==="Paid"&&!c.reversalOf&&!c.reversedBy&&validDate(c.date)&&Number.isFinite(Number(c.amount))&&cents(c.amount)>paymentAllocated(c));
+ const issue=validHistory(),eligible=eligibleOrders(),paid=cash().filter(c=>c.direction==="Paid"&&cashState(c)==="active"&&cents(c.amount)>paymentAllocated(c));
  const orderOptions=eligible.map(o=>{const left=acceptedForOrder(o)-invoices().filter(i=>i.orderId===o.id).reduce((n,i)=>n+cents(i.amount),0);return '<option value="'+esc(o.id)+'">'+esc(o.number)+' · '+esc(supplier(o.supplierId)?.name)+' · '+esc(item(o.itemId)?.name)+' · uninvoiced accepted value '+money(left)+'</option>';}).join("");
 
- const invoiceTotal=invoices().reduce((n,i)=>n+cents(i.amount),0),allocatedTotal=allocations().reduce((n,a)=>n+cents(a.amount),0),outstandingTotal=invoices().reduce((n,i)=>n+Math.max(0,cents(i.amount)-invoicePaid(i)),0);
+ const invoiceTotal=invoices().reduce((n,i)=>n+cents(i.amount),0),allocatedTotal=allocations().filter(allocationActive).reduce((n,a)=>n+cents(a.amount),0),outstandingTotal=invoices().reduce((n,i)=>n+Math.max(0,cents(i.amount)-invoicePaid(i)),0);
  const invoiceSummary='<div class="inv-summary"><article><span>Recorded invoices</span><strong>'+money(invoiceTotal)+'</strong></article><article><span>Allocated from cash ledger</span><strong>'+money(allocatedTotal)+'</strong></article><article><span>Outstanding invoice balance</span><strong>'+money(outstandingTotal)+'</strong></article></div>';
  const invoiceOptions=invoices().filter(i=>cents(i.amount)>invoicePaid(i)).map(i=>'<option value="'+esc(i.id)+'">'+esc(i.reference)+' · balance '+money(cents(i.amount)-invoicePaid(i))+'</option>').join("");
  const cashOptions=paid.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.date)+' · '+esc(c.counterparty||"Supplier / party not specified")+' · unallocated '+money(cents(c.amount)-paymentAllocated(c))+' · '+esc(c.id)+'</option>').join("");
