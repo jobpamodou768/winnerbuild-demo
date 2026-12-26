@@ -140,12 +140,15 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await page.locator("#asset-finance-form button[type=submit]").click();
     await expect(page.getByText(/Repair cost · WB-FIN-001 · D2,000.00/)).toBeVisible();
     const allocations = await page.evaluate(() => {
-      const c = JSON.parse(localStorage.getItem("winnerbuild_demo_v1")).companies[0];
-      return c.equipmentAssetFinancialEvents;
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return { events: c.equipmentAssetFinancialEvents, cash: c.cashTransactions };
     });
-    expect(allocations).toHaveLength(1);
-    expect(allocations[0].cashTransactionId).toBe("cash-maint-1");
-    expect(allocations[0].amount).toBe(2000);
+    expect(allocations.events).toHaveLength(1);
+    expect(allocations.events[0].cashTransactionId).toBe("cash-maint-1");
+    expect(allocations.events[0].amount).toBe(2000);
+    expect(allocations.cash).toHaveLength(1);
+    expect(allocations.cash[0].amount).toBe(5000);
   });
 
 
