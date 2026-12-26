@@ -15,7 +15,7 @@ const allUnique=(rows,key)=>{const seen=new Set();return rows.every(x=>{const v=
 const cents=n=>Math.round(Number(n)*100);
 const invoiceCostAllocated=id=>assets().filter(a=>a.invoiceId===id&&Number.isFinite(Number(a.acquisitionCost))).reduce((n,a)=>n+cents(a.acquisitionCost),0);
 const cashTransaction=id=>cashTransactions().find(x=>x.id===id);
-const cashCommitted=id=>invoiceAllocations().filter(x=>x.cashTransactionId===id).reduce((n,x)=>n+cents(x.amount),0)+financialEvents().filter(x=>x.cashTransactionId===id).reduce((n,x)=>n+cents(x.amount),0);
+const cashCommitted=id=>{const rows=[...invoiceAllocations().filter(x=>x.cashTransactionId===id),...financialEvents().filter(x=>x.cashTransactionId===id)];if(rows.some(x=>!Number.isInteger(cents(x.amount))||cents(x.amount)<=0))return Infinity;return rows.reduce((n,x)=>n+cents(x.amount),0);};
 const financeDirections={"Maintenance cost":"Paid","Repair cost":"Paid","Rental expense":"Paid","Operating cost":"Paid","Rental income":"Received","Disposal proceeds":"Received"};
 let active=false;
 function addTab(){
@@ -34,7 +34,7 @@ function validAssetData(){
  const financeIds=new Set();
  for(const x of financialEvents()){
   const a=assets().find(y=>y.id===x.assetId),cash=cashTransaction(x.cashTransactionId),direction=financeDirections[x.type];
-  if(!x.id||financeIds.has(x.id)||!a||!cash||!direction||cash.direction!==direction||cash.reversalOf||cash.reversedBy||!validDate(cash.date)||x.date!==cash.date||!Number.isInteger(cents(x.amount))||cents(x.amount)<=0||!String(x.details||"").trim())return "An equipment financial record has an invalid asset, cash transaction, direction, date, amount or details.";
+  if(!x.id||financeIds.has(x.id)||!a||!cash||!direction||cash.direction!==direction||cash.reversalOf||cash.reversedBy||!validDate(cash.date)||x.date!==cash.date||!Number.isInteger(cents(x.amount))||cents(x.amount)<=0||a.status==="Disposed"&&x.type!=="Disposal proceeds"||x.type==="Disposal proceeds"&&a.status!=="Disposed"||!String(x.details||"").trim())return "An equipment financial record has an invalid asset, cash transaction, direction, date, amount or details.";
   financeIds.add(x.id);
  }
  for(const cash of cashTransactions())if(cashCommitted(cash.id)>cents(cash.amount))return "An existing cash transaction is over-allocated across supplier invoices and equipment costs. Reconcile it before continuing.";
@@ -123,7 +123,7 @@ panel.addEventListener("submit",e=>{
  if(f.id==="asset-finance-form"){
   e.preventDefault();const error=$("asset-finance-error"),issue=validAssetData();if(issue){error.textContent=issue;return;}
   const asset=assets().find(x=>x.id===$("asset-finance-asset").value),type=$("asset-finance-type").value,cash=cashTransaction($("asset-finance-cash").value),amount=Number($("asset-finance-amount").value),details=$("asset-finance-details").value.trim(),direction=financeDirections[type];
-  if(!asset||!cash||!direction||cash.direction!==direction||cash.reversalOf||cash.reversedBy||!validDate(cash.date)||!Number.isFinite(amount)||!Number.isInteger(cents(amount))||cents(amount)<=0||cents(amount)>cents(cash.amount)-cashCommitted(cash.id)||!details){error.textContent="Choose a valid asset and unreversed Finance entry with the correct direction. The allocated amount must fit the unallocated balance.";return;}
+  if(!asset||!cash||!direction||cash.direction!==direction||cash.reversalOf||cash.reversedBy||!validDate(cash.date)||!Number.isFinite(amount)||!Number.isInteger(cents(amount))||cents(amount)<=0||cents(amount)>cents(cash.amount)-cashCommitted(cash.id)||asset.status==="Disposed"&&type!=="Disposal proceeds"||type==="Disposal proceeds"&&asset.status!=="Disposed"||!details){error.textContent="Choose an eligible asset and unreversed Finance entry with the correct direction. Disposal proceeds require a disposed asset; other asset costs and income require an asset not yet disposed. The allocation must fit the unallocated cash balance.";return;}
   const record={id:uid(),assetId:asset.id,type,date:cash.date,cashTransactionId:cash.id,amount:cents(amount)/100,details,created:new Date().toISOString()};
   financialEvents().push(record);
   arr("financeAuditEvents").push({id:uid(),action:"Allocated existing cash to equipment",recordType:"Equipment financial event",recordId:record.id,detail:type+" · "+asset.tag+" · "+money(record.amount),at:new Date().toISOString()});
