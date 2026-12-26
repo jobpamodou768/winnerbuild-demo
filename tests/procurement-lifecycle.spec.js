@@ -217,6 +217,30 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await page.locator("#pr-return-quantity").fill("3");
     await page.locator("#pr-return-form button[type=submit]").click();
     await expect(page.locator("#pr-return-error")).toContainText("cannot exceed the unreturned accepted quantity");
+
+    await page.locator("#pr-replacement-return").selectOption({ index: 1 });
+    await page.locator("#pr-replacement-quantity").fill("2.01");
+    await page.locator("#pr-replacement-date").fill("2026-12-05");
+    await page.locator("#pr-replacement-notes").fill("Replacement bags inspected and accepted");
+    await page.locator("#pr-replacement-form button[type=submit]").click();
+    await expect(page.locator("#pr-replacement-error")).toContainText("cannot exceed the outstanding quantity");
+    await page.locator("#pr-replacement-quantity").fill("2");
+    await page.locator("#pr-replacement-form button[type=submit]").click();
+    await expect(page.getByText("RPL-0001 · Cement")).toBeVisible();
+    const replacementResult = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return {
+        stock: c.stockMovements.filter(m => m.itemId === "item-1").reduce((n, m) => n + Number(m.quantity), 0),
+        replacements: c.supplierReplacements,
+        movements: c.stockMovements.filter(m => m.type === "Supplier replacement")
+      };
+    });
+    expect(replacementResult.stock).toBe(4);
+    expect(replacementResult.replacements).toHaveLength(1);
+    expect(replacementResult.replacements[0].supplierReturnId).toBe(after.returns[0].id);
+    expect(replacementResult.movements).toHaveLength(1);
+    expect(replacementResult.movements[0].quantity).toBe(2);
   });
 
 });
