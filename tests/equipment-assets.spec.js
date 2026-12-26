@@ -62,7 +62,7 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await page.locator("#asset-event-location").fill("Site A");
     await page.locator("#asset-event-custodian").fill("Lamin");
     await page.locator("#asset-event-form button[type=submit]").click();
-    await expect(page.getByText(/Location: Site A \/ Lamin · Custodian: Site A \/ Lamin/)).toBeVisible();
+    await expect(page.getByText(/Location: Site A · Custodian: Lamin/)).toBeVisible();
     await expect(page.getByText(/Transfer · WB-MIX-001/)).toBeVisible();
   });
 
