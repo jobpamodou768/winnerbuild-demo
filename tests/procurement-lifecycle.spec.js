@@ -212,6 +212,8 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     expect(after.stock).toBe(2);
     expect(after.returns).toHaveLength(1);
     expect(after.returns[0].receiptId).toBe("grn-1");
+    expect(after.returns[0].inspector).toBe("Site Storekeeper");
+    expect(after.returns[0].evidenceRef).toBe("PHOTO-RET-001");
     expect(after.returnMovements).toHaveLength(1);
     expect(after.returnMovements[0].quantity).toBe(-2);
 
@@ -289,7 +291,7 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await page.locator("#pr-replacement-quantity").fill("1");
     await page.locator("#pr-replacement-accepted").fill("1");
     await page.locator("#pr-replacement-rejected").fill("0");
-    await page.locator("#pr-replacement-date").fill("2026-12-06");
+    await page.locator("#pr-replacement-date").fill("2026-12-08");
     await page.locator("#pr-replacement-inspector").fill("Site Storekeeper");
     await page.locator("#pr-replacement-notes").fill("Replacement for rejected unit inspected and accepted");
     await page.locator("#pr-replacement-form button[type=submit]").click();
