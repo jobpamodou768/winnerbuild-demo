@@ -125,7 +125,7 @@ test.describe("WinnerBuild finance integrity", () => {
     await expect(finance).toContainText("Unreversed payments");
     await expect(finance).toContainText("D1,000");
     await finance.locator('[data-fin-tab="budgets"]').click();
-    await expect(finance).toContainText("Cash paid entries: D1,000");
+    await expect(finance).toContainText("Unreversed cash paid entries: D1,000");
     await expect(finance).toContainText("Remaining: D19,000");
   });
 
