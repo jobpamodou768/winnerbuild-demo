@@ -187,4 +187,28 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
   });
 
 
+  test("blocks a credit note linked to a return from a different item chain", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierInvoices = [{ id: "inv-chain", reference: "INV-CHAIN", supplierId: "sup-1",
+        orderId: "po-1", itemId: "item-1", invoiceDate: "2026-12-02", amount: 4000,
+        currency: "GMD" }];
+      c.supplierReturns = [{ id: "ret-chain", number: "RET-CHAIN", receiptId: "grn-1",
+        receiptNumber: "GRN-0001", orderId: "po-1", supplierId: "sup-1",
+        itemId: "different-item", projectId: "p1", quantity: 1,
+        date: "2026-12-03", reason: "Returned goods", inspector: "Storekeeper" }];
+      c.supplierCreditNotes = [{ id: "cn-chain", invoiceId: "inv-chain", supplierId: "sup-1",
+        supplierReturnId: "ret-chain", reference: "CN-CHAIN", creditDate: "2026-12-04",
+        amount: 100, currency: "GMD", reason: "Supplier credit for returned goods",
+        approvalStatus: "Pending" }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.locator(".inv-warning")).toContainText("original receipt, return chain");
+  });
+
+
 });
