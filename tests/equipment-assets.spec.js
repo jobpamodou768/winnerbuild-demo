@@ -162,5 +162,37 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await expect(page.getByText(/Rental income · WB-FIN-002 · D1,000.00/)).toBeVisible();
   });
 
+  test("preserves reversed equipment cost allocation but excludes it from active cash", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.equipmentAssets = [{
+        id: "asset-reversed", tag: "WB-REV-001", itemId: "eq-1", orderId: "po-eq",
+        receiptId: "grn-eq", registeredDate: "2026-12-03", ownership: "Owned",
+        condition: "Good", status: "Active", location: "Main yard"
+      }];
+      c.equipmentAssetFinancialEvents = [{
+        id: "asset-reversed-cost", assetId: "asset-reversed", type: "Repair cost",
+        date: "2026-12-07", cashTransactionId: "cash-maint-1", amount: 2000,
+        details: "Repair payment later reversed"
+      }];
+      c.cashTransactions[0].reversedBy = "cash-maint-reversal";
+      c.cashTransactions.push({
+        id: "cash-maint-reversal", direction: "Received", amount: 5000,
+        date: "2026-12-09", counterparty: "Banjul Plant Hire",
+        reference: "REVERSAL PAY-EQ-001", reversalOf: "cash-maint-1"
+      });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="asset-register"]').click();
+    await expect(page.getByText("WB-REV-001 · Concrete Mixer")).toBeVisible();
+    await expect(page.getByText("Payment/receipt reversed — excluded from active totals")).toBeVisible();
+    await expect(page.locator("#asset-finance-cash option[value='cash-maint-1']")).toHaveCount(0);
+    await expect(page.locator("#asset-finance-cash option[value='cash-rent-1']")).toHaveCount(0);
+  });
+
 
 });
