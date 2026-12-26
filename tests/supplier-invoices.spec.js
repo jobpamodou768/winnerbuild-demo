@@ -1,0 +1,77 @@
+const { test, expect } = require("@playwright/test");
+
+async function seedInvoiceScenario(page) {
+  await page.goto("/");
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+    c.suppliers = [{ id: "sup-1", name: "Ceesay Supplies", category: "Building materials" }];
+    c.inventoryItems = [{ id: "item-1", name: "Cement", kind: "Material", unit: "bag" }];
+    c.purchaseOrders = [{
+      id: "po-1", number: "PO-0001", supplierId: "sup-1", itemId: "item-1",
+      projectId: "p1", quantity: 10, unitPrice: 500, date: "2026-12-01",
+      status: "Received", received: 10
+    }];
+    c.deliveries = [{
+      id: "grn-1", number: "GRN-0001", orderId: "po-1", itemId: "item-1",
+      supplierId: "sup-1", projectId: "p1", acceptedQuantity: 10,
+      rejectedQuantity: 0, quantity: 10, date: "2026-12-02", condition: "Accepted"
+    }];
+    c.cashTransactions = [{
+      id: "cash-1", direction: "Paid", amount: 3000, date: "2026-12-03",
+      counterparty: "Ceesay Supplies", category: "Project materials", projectId: "p1"
+    }];
+    localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+  await expect(page.getByRole("heading", { name: "Supplier Invoices & Payments" })).toBeVisible();
+}
+
+test.describe("WinnerBuild supplier invoice and payment allocation", () => {
+  test("records invoice only up to accepted delivery value and allocates existing cash", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.locator("#inv-order").selectOption("po-1");
+    await page.locator("#inv-reference").fill("INV-001");
+    await page.locator("#inv-date").fill("2026-12-02");
+    await page.locator("#inv-due").fill("2026-12-20");
+    await page.locator("#inv-amount").fill("4000");
+    await page.locator("#inv-form button[type=submit]").click();
+    await expect(page.getByText("INV-001 · D4,000.00")).toBeVisible();
+
+    await page.locator("#inv-cash").selectOption("cash-1");
+    await page.locator("#inv-target").selectOption({ label: /INV-001/ });
+    await page.locator("#inv-allocation-amount").fill("2500");
+    await page.locator("#inv-allocation-form button[type=submit]").click();
+    await expect(page.getByText("Allocated: D2,500.00 · Balance: D1,500.00")).toBeVisible();
+    await expect(page.getByText("D2,500.00 allocated")).toBeVisible();
+  });
+
+  test("blocks invoice amount above accepted delivery value", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.locator("#inv-order").selectOption("po-1");
+    await page.locator("#inv-reference").fill("INV-OVER");
+    await page.locator("#inv-date").fill("2026-12-02");
+    await page.locator("#inv-amount").fill("5000.01");
+    await page.locator("#inv-form button[type=submit]").click();
+    await expect(page.locator("#inv-error")).toContainText("exceeds the value of accepted deliveries");
+  });
+
+  test("blocks allocations above remaining invoice or cash balances", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.locator("#inv-order").selectOption("po-1");
+    await page.locator("#inv-reference").fill("INV-002");
+    await page.locator("#inv-date").fill("2026-12-02");
+    await page.locator("#inv-amount").fill("4000");
+    await page.locator("#inv-form button[type=submit]").click();
+    await page.locator("#inv-cash").selectOption("cash-1");
+    await page.locator("#inv-target").selectOption({ label: /INV-002/ });
+    await page.locator("#inv-allocation-amount").fill("2500");
+    await page.locator("#inv-allocation-form button[type=submit]").click();
+    await page.locator("#inv-cash").selectOption("cash-1");
+    await page.locator("#inv-target").selectOption({ label: /INV-002/ });
+    await page.locator("#inv-allocation-amount").fill("600");
+    await page.locator("#inv-allocation-form button[type=submit]").click();
+    await expect(page.locator("#inv-allocation-error")).toContainText("exceeds the remaining unallocated cash payment");
+  });
+});
