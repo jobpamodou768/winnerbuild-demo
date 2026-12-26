@@ -37,3 +37,9 @@ The stock ledger now checks the complete return chain across the original accept
 Movement identifiers must be unique, and orphaned, duplicate, wrong-item, wrong-receipt or mismatched-chain movements make the affected stock balance fail closed rather than display a trusted total. These are browser-local consistency checks against editable demo data; they are not tamper-proof controls or a substitute for server-side transactions and database constraints.
 
 Supplier credit notes remain separately linked financial references. No automatic conversion between credit-note amounts and returned quantities is inferred because invoice line pricing, tax, freight and agreed credit terms are not established by this demo.
+
+
+## Credit-note return-chain validation
+A credit note linked to a supplier return must resolve to exactly one invoice, return and original delivery receipt. The invoice, return, receipt and purchase order must agree on supplier, purchase order and item; the return must identify the same receipt number and project, and its date cannot precede the receipt. A credit-note date cannot precede the return. Broken or ambiguous links block the supplier invoice history from being treated as valid.
+
+This validates record linkage only. It does not establish that a supplier owes the credit, independently verify supplier documents, or calculate a credit amount from returned quantities.
