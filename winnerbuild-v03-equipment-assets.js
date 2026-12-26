@@ -76,7 +76,7 @@ function render(){
  '<div class="field"><label for="asset-event-type">Event type *</label><select id="asset-event-type"><option>Transfer</option><option>Maintenance</option><option>Repair</option><option>Return</option><option>Rental</option><option>Disposal</option><option>Condition update</option></select></div>'+
  '<div class="field"><label for="asset-event-date">Event date *</label><input id="asset-event-date" type="date" required value="'+new Date().toISOString().slice(0,10)+'"></div>'+
  '<div class="field"><label for="asset-event-details">Details / work performed *</label><textarea id="asset-event-details" required maxlength="500"></textarea></div>'+
- '<div class="field"><label for="asset-event-to">New location / recipient / custodian</label><input id="asset-event-to" maxlength="160"></div>'+
+ '<div class="field"><label for="asset-event-location">New location *</label><input id="asset-event-location" maxlength="120"></div><div class="field"><label for="asset-event-custodian">New custodian / responsible person *</label><input id="asset-event-custodian" maxlength="120"></div>'+
  '<div class="field"><label for="asset-event-condition">Updated condition (if changed)</label><select id="asset-event-condition"><option value="">No condition change</option><option>New</option><option>Good</option><option>Fair</option><option>Needs repair</option><option>Out of service</option></select></div>'+
  '<div class="form-actions"><button class="btn primary" type="submit" '+(issue||!assets().length?'disabled':'')+'>Save asset event</button></div><p id="asset-event-error" class="pr-note" role="status"></p></form></section></div>'+
  '<p class="pr-note">A transfer or return updates the recorded custodian/location; maintenance and repair events update condition only when a new condition is selected. Disposal changes status but preserves the asset and its history. This prototype does not yet enforce role-based approvals or prevent browser-local record tampering.</p>';
@@ -103,12 +103,12 @@ panel.addEventListener("submit",e=>{
  }
  if(f.id==="asset-event-form"){
   e.preventDefault();const error=$("asset-event-error"),issue=validAssetData();if(issue){error.textContent=issue;return;}
-  const a=assets().find(x=>x.id===$("asset-event-target").value),type=$("asset-event-type").value,date=$("asset-event-date").value,details=$("asset-event-details").value.trim(),to=$("asset-event-to").value.trim(),condition=$("asset-event-condition").value;
+  const a=assets().find(x=>x.id===$("asset-event-target").value),type=$("asset-event-type").value,date=$("asset-event-date").value,details=$("asset-event-details").value.trim(),toLocation=$("asset-event-location").value.trim(),toCustodian=$("asset-event-custodian").value.trim(),condition=$("asset-event-condition").value;
   if(!a||a.status==="Disposed"||!validDate(date)||!["Transfer","Maintenance","Repair","Return","Rental","Disposal","Condition update"].includes(type)||!details){error.textContent="Choose an active asset, valid event type and date, and enter details.";return;}
   const from=[a.location,a.custodian].filter(Boolean).join(" / ");
-  if(["Transfer","Return","Rental"].includes(type)&&!to){error.textContent="Enter the new location, recipient or custodian for this event.";return;}
-  events().push({id:uid(),assetId:a.id,type,date,details,from,to,condition:condition||"",created:new Date().toISOString()});
-  if(["Transfer","Return","Rental"].includes(type)){a.location=to;a.custodian=to;}
+  if(["Transfer","Return","Rental"].includes(type)&&(!toLocation||!toCustodian)){error.textContent="Enter the new location and the new custodian separately for this event.";return;}
+  events().push({id:uid(),assetId:a.id,type,date,details,from,to:[toLocation,toCustodian].filter(Boolean).join(" / "),toLocation,toCustodian,condition:condition||"",created:new Date().toISOString()});
+  if(["Transfer","Return","Rental"].includes(type)){a.location=toLocation;a.custodian=toCustodian;}
   if(condition)a.condition=condition;
   if(type==="Maintenance"||type==="Repair")a.status="Under maintenance";
   if(type==="Disposal")a.status="Disposed";
