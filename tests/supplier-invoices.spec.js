@@ -165,7 +165,7 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
       const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
       return c.cashTransactions.length;
     });
-    await page.locator("#inv-credit-invoice").selectOption({ label: /INV-CREDIT-001/ });
+    await page.locator("#inv-credit-invoice").selectOption({ index: 1 });
     await page.locator("#inv-credit-reference").fill("CN-001");
     await page.locator("#inv-credit-date").fill("2026-12-04");
     await page.locator("#inv-credit-amount").fill("2000.01");
