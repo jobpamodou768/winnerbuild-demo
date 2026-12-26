@@ -44,7 +44,7 @@ function validHistory(){
  const allocIds=new Set();
  for(const a of allocations()){
   const i=invoices().find(x=>x.id===a.invoiceId),c=cashEntry(a.cashTransactionId);
-  if(!a.id||allocIds.has(a.id)||!i||!c||c.direction!=="Paid"||c.reversalOf||c.reversedBy||!validDate(c.date)||!Number.isInteger(cents(a.amount))||cents(a.amount)<=0||a.supplierId!==i.supplierId||c.counterparty&&String(c.counterparty).trim().toLowerCase()!==String(supplier(i.supplierId)?.name||"").trim().toLowerCase())return "An existing payment allocation has an invalid invoice, cash entry, supplier, amount or duplicate ID.";
+  if(!a.id||allocIds.has(a.id)||!i||!c||c.direction!=="Paid"||c.reversalOf||!["active","reversed"].includes(cashState(c))||!validDate(c.date)||!Number.isInteger(cents(a.amount))||cents(a.amount)<=0||cents(a.amount)>cents(c.amount)||a.supplierId!==i.supplierId||c.counterparty&&String(c.counterparty).trim().toLowerCase()!==String(supplier(i.supplierId)?.name||"").trim().toLowerCase())return "An existing payment allocation has an invalid invoice, cash entry, supplier, amount or duplicate ID.";
   allocIds.add(a.id);
  }
  for(const i of invoices())if(invoicePaid(i)>cents(i.amount)||invoices().filter(x=>x.orderId===i.orderId).reduce((n,x)=>n+cents(x.amount),0)>acceptedForOrder(order(i.orderId)))return "Invoice allocations or invoiced totals exceed the recorded invoice or accepted-delivery value.";
