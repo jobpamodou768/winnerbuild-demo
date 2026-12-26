@@ -5,7 +5,7 @@ const panel=document.getElementById("panel-procurement");if(!panel)return;
 const $=id=>document.getElementById(id);
 const c=()=>company();
 const arr=k=>{if(!Array.isArray(c()[k]))c()[k]=[];return c()[k];};
-const assets=()=>arr("equipmentAssets"),events=()=>arr("equipmentAssetEvents"),receipts=()=>arr("deliveries"),orders=()=>arr("purchaseOrders"),items=()=>arr("inventoryItems"),invoices=()=>arr("supplierInvoices");
+const assets=()=>arr("equipmentAssets"),events=()=>arr("equipmentAssetEvents"),financialEvents=()=>arr("equipmentAssetFinancialEvents"),receipts=()=>arr("deliveries"),orders=()=>arr("purchaseOrders"),items=()=>arr("inventoryItems"),invoices=()=>arr("supplierInvoices"),cashTransactions=()=>arr("cashTransactions"),invoiceAllocations=()=>arr("supplierInvoiceAllocations");
 const uid=()=> "ast-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
 const esc=s=>String(s??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
 const validDate=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(s||"")))return false;const d=new Date(s+"T00:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s;};
@@ -14,6 +14,9 @@ const money=n=>"D"+Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,
 const allUnique=(rows,key)=>{const seen=new Set();return rows.every(x=>{const v=String(x[key]||"").trim().toLowerCase();if(!v||seen.has(v))return false;seen.add(v);return true;});};
 const cents=n=>Math.round(Number(n)*100);
 const invoiceCostAllocated=id=>assets().filter(a=>a.invoiceId===id&&Number.isFinite(Number(a.acquisitionCost))).reduce((n,a)=>n+cents(a.acquisitionCost),0);
+const cashTransaction=id=>cashTransactions().find(x=>x.id===id);
+const cashCommitted=id=>invoiceAllocations().filter(x=>x.cashTransactionId===id).reduce((n,x)=>n+cents(x.amount),0)+financialEvents().filter(x=>x.cashTransactionId===id).reduce((n,x)=>n+cents(x.amount),0);
+const financeDirections={"Maintenance cost":"Paid","Repair cost":"Paid","Rental expense":"Paid","Operating cost":"Paid","Rental income":"Received","Disposal proceeds":"Received"};
 let active=false;
 function addTab(){
  const tabs=panel.querySelector(".pr-tabs");if(!tabs||tabs.querySelector('[data-pr-tab="asset-register"]'))return;
@@ -28,6 +31,13 @@ function validAssetData(){
  }
  if(!allUnique(assets(),"tag")||assets().some(a=>a.serial)&&new Set(serials.map(x=>x.toLowerCase())).size!==serials.length)return "Duplicate asset tags or serial numbers exist. Reconcile the register before continuing.";
  for(const i of invoices())if(invoiceCostAllocated(i.id)>cents(i.amount))return "Allocated asset acquisition cost exceeds its linked supplier invoice. Reconcile the asset costs before continuing.";
+ const financeIds=new Set();
+ for(const x of financialEvents()){
+  const a=assets().find(y=>y.id===x.assetId),cash=cashTransaction(x.cashTransactionId),direction=financeDirections[x.type];
+  if(!x.id||financeIds.has(x.id)||!a||!cash||!direction||cash.direction!==direction||cash.reversalOf||cash.reversedBy||!validDate(cash.date)||x.date!==cash.date||!Number.isInteger(cents(x.amount))||cents(x.amount)<=0||!String(x.details||"").trim())return "An equipment financial record has an invalid asset, cash transaction, direction, date, amount or details.";
+  financeIds.add(x.id);
+ }
+ for(const cash of cashTransactions())if(cashCommitted(cash.id)>cents(cash.amount))return "An existing cash transaction is over-allocated across supplier invoices and equipment costs. Reconcile it before continuing.";
  const eventIds=new Set();
  for(const e of events()){
   const a=assets().find(x=>x.id===e.assetId);
@@ -49,6 +59,11 @@ function assetRows(){
  if(!assets().length)return '<p class="pr-empty">No individual equipment assets registered yet.</p>';
  return assets().slice().reverse().map(a=>'<article class="pr-item"><h3>'+esc(a.tag)+' · '+esc(item(a.itemId)?.name||"Equipment unavailable")+'</h3><div class="pr-meta">Serial: '+esc(a.serial||"Not recorded")+' · '+esc(a.ownership)+' · '+esc(a.condition)+'<br>Status: <strong>'+esc(a.status)+'</strong> · Location: '+esc(a.location)+' · Custodian: '+esc(a.custodian||"Not assigned")+'<br>Receipt: '+esc(receipt(a.receiptId)?.number||"Unavailable")+' · PO: '+esc(order(a.orderId)?.number||"Unavailable")+' · Invoice: '+esc(invoices().find(i=>i.id===a.invoiceId)?.reference||"Not linked")+'<br>Registered: '+esc(a.registeredDate)+' · Purchase cost: '+(Number.isFinite(Number(a.acquisitionCost))?money(a.acquisitionCost):"Not recorded")+'</div><div class="pr-actions"><button class="btn secondary" type="button" data-asset-event="'+esc(a.id)+'">Record event</button></div></article>').join("");
 }
+function financialRows(){
+ if(!financialEvents().length)return '<p class="pr-empty">No equipment costs or income linked to Finance cash entries yet.</p>';
+ return financialEvents().slice().reverse().map(x=>{const a=assets().find(y=>y.id===x.assetId),cash=cashTransaction(x.cashTransactionId);return '<article class="pr-item"><h3>'+esc(x.type)+' · '+esc(a?.tag||"Asset unavailable")+' · '+money(x.amount)+'</h3><div class="pr-meta">'+esc(x.date)+' · Finance entry: '+esc(cash?.reference||cash?.id||"Unavailable")+' · '+esc(cash?.counterparty||"Party not specified")+'<br>'+esc(x.details)+'</div></article>';}).join("");
+}
+function financialCashOptions(type){const direction=financeDirections[type];return cashTransactions().filter(x=>x.direction===direction&&!x.reversalOf&&!x.reversedBy&&validDate(x.date)&&Number.isInteger(cents(x.amount))&&cents(x.amount)>0&&cents(x.amount)-cashCommitted(x.id)>0).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.date)+' · '+esc(x.counterparty||"Party not specified")+' · '+money(cents(x.amount)-cashCommitted(x.id))+' remaining · '+esc(x.reference||x.id)+'</option>').join("");}
 function eventRows(){
  if(!events().length)return '<p class="pr-empty">No asset events recorded yet.</p>';
  return events().slice().reverse().map(e=>'<article class="pr-item"><h3>'+esc(e.type)+' · '+esc(assets().find(a=>a.id===e.assetId)?.tag||"Asset unavailable")+'</h3><div class="pr-meta">'+esc(e.date)+' · '+esc(e.details)+(e.from?"<br>From: "+esc(e.from):"")+(e.to?" · To: "+esc(e.to):"")+'</div></article>').join("");
@@ -74,7 +89,7 @@ function render(){
  '<div class="field"><label for="asset-cost">Acquisition cost per unit (GMD, optional)</label><input id="asset-cost" type="number" min="0" step="0.01"></div>'+
  '<div class="field"><label for="asset-date">Registration date *</label><input id="asset-date" type="date" required value="'+new Date().toISOString().slice(0,10)+'"></div>'+
  '<p class="pr-note">Each physical unit gets its own unique tag. The number of tags must exactly match the unit count and cannot exceed the unregistered accepted quantity on the selected receipt. Serial numbers, when supplied, must also be unique.</p><div class="form-actions"><button class="btn primary" type="submit" '+(issue||!options.length?'disabled':'')+'>Register asset units</button></div><p id="asset-register-error" class="pr-note" role="status"></p></form></section></div>'+
- '<div class="pr-layout" style="margin-top:14px"><section class="card"><h2>Asset event history</h2><div class="pr-list">'+eventRows()+'</div></section><section class="card"><h2>Record asset event</h2><form id="asset-event-form">'+
+ '<div class="pr-layout" style="margin-top:14px"><section class="card"><h2>Asset costs and income</h2><div class="pr-list">'+financialRows()+'</div></section><section class="card"><h2>Allocate an existing Finance entry</h2><form id="asset-finance-form"><div class="field"><label for="asset-finance-asset">Equipment asset *</label><select id="asset-finance-asset" required><option value="">Choose asset</option>'+assets().map(a=>'<option value="'+esc(a.id)+'">'+esc(a.tag)+' · '+esc(item(a.itemId)?.name||"Equipment")+'</option>').join("")+'</select></div><div class="field"><label for="asset-finance-type">Cost or income type *</label><select id="asset-finance-type">'+Object.keys(financeDirections).map(x=>'<option>'+x+'</option>').join("")+'</select></div><div class="field"><label for="asset-finance-cash">Existing Finance cash entry *</label><select id="asset-finance-cash" required><option value="">Choose cash entry</option>'+financialCashOptions("Maintenance cost")+'</select></div><div class="field"><label for="asset-finance-amount">Amount allocated (GMD) *</label><input id="asset-finance-amount" type="number" min="0.01" step="0.01" required></div><div class="field"><label for="asset-finance-details">Description / reference *</label><textarea id="asset-finance-details" required maxlength="500"></textarea></div><p class="pr-note">This allocates part of an existing Finance cash transaction; it never creates a second payment. The total allocation across supplier invoices and equipment records cannot exceed the original cash entry. Only recorded cash movement is covered; unpaid bills and unverified invoices are not included.</p><div class="form-actions"><button class="btn primary" type="submit" '+(issue||!assets().length?'disabled':'')+'>Allocate existing cash entry</button></div><p id="asset-finance-error" class="pr-note" role="status"></p></form></section></div><div class="pr-layout" style="margin-top:14px"><section class="card"><h2>Asset event history</h2><div class="pr-list">'+eventRows()+'</div></section><section class="card"><h2>Record asset event</h2><form id="asset-event-form">'+
  '<div class="field"><label for="asset-event-target">Asset *</label><select id="asset-event-target" required><option value="">Choose asset</option>'+eventOpts+'</select></div>'+
  '<div class="field"><label for="asset-event-type">Event type *</label><select id="asset-event-type"><option>Transfer</option><option>Maintenance</option><option>Repair</option><option>Maintenance completed</option><option>Repair completed</option><option>Return</option><option>Rental</option><option>Disposal</option><option>Condition update</option></select></div>'+
  '<div class="field"><label for="asset-event-date">Event date *</label><input id="asset-event-date" type="date" required value="'+new Date().toISOString().slice(0,10)+'"></div>'+
@@ -83,7 +98,8 @@ function render(){
  '<div class="field"><label for="asset-event-condition">Updated condition (if changed)</label><select id="asset-event-condition"><option value="">No condition change</option><option>New</option><option>Good</option><option>Fair</option><option>Needs repair</option><option>Out of service</option></select></div>'+
  '<div class="form-actions"><button class="btn primary" type="submit" '+(issue||!assets().length?'disabled':'')+'>Save asset event</button></div><p id="asset-event-error" class="pr-note" role="status"></p></form></section></div>'+
  '<p class="pr-note">A transfer or return updates the recorded custodian/location; maintenance and repair events update condition only when a new condition is selected. Disposal changes status but preserves the asset and its history. This prototype does not yet enforce role-based approvals or prevent browser-local record tampering.</p>';
- const select=$("asset-receipt"),invoice=$("asset-invoice");
+ const select=$("asset-receipt"),invoice=$("asset-invoice"),financeType=$("asset-finance-type"),financeCash=$("asset-finance-cash");
+ if(financeType&&financeCash)financeType.addEventListener("change",()=>{financeCash.innerHTML='<option value="">Choose cash entry</option>'+financialCashOptions(financeType.value);});
  if(select)select.addEventListener("change",()=>{const x=options.find(y=>y.r.id===select.value);invoice.innerHTML='<option value="">No invoice linked</option>'+(x?invoiceOptions(x.o.id):"");});
  panel.querySelectorAll("[data-asset-event]").forEach(b=>b.addEventListener("click",()=>{$("asset-event-target").value=b.dataset.assetEvent;$("asset-event-target").focus();}));
 }
@@ -104,10 +120,19 @@ panel.addEventListener("submit",e=>{
   for(let n=0;n<count;n++){const a={id:uid(),tag:tags[n],serial:serials[n]||"",itemId:it.id,orderId:o.id,receiptId:r.id,invoiceId:invoiceId||"",acquisitionCost:cost,ownership:$("asset-ownership").value,condition:$("asset-condition").value,status:$("asset-condition").value==="Out of service"?"Under maintenance":"Active",location:$("asset-location").value.trim(),custodian:$("asset-custodian").value.trim(),registeredDate:date,created:new Date().toISOString()};assets().push(a);events().push({id:uid(),assetId:a.id,type:"Condition update",date,details:"Asset registered from accepted delivery receipt "+r.number+"; initial condition "+a.condition+".",to:a.location});}
   if(window.save)save();render();return;
  }
+ if(f.id==="asset-finance-form"){
+  e.preventDefault();const error=$("asset-finance-error"),issue=validAssetData();if(issue){error.textContent=issue;return;}
+  const asset=assets().find(x=>x.id===$("asset-finance-asset").value),type=$("asset-finance-type").value,cash=cashTransaction($("asset-finance-cash").value),amount=Number($("asset-finance-amount").value),details=$("asset-finance-details").value.trim(),direction=financeDirections[type];
+  if(!asset||!cash||!direction||cash.direction!==direction||cash.reversalOf||cash.reversedBy||!validDate(cash.date)||!Number.isFinite(amount)||!Number.isInteger(cents(amount))||cents(amount)<=0||cents(amount)>cents(cash.amount)-cashCommitted(cash.id)||!details){error.textContent="Choose a valid asset and unreversed Finance entry with the correct direction. The allocated amount must fit the unallocated balance.";return;}
+  const record={id:uid(),assetId:asset.id,type,date:cash.date,cashTransactionId:cash.id,amount:cents(amount)/100,details,created:new Date().toISOString()};
+  financialEvents().push(record);
+  arr("financeAuditEvents").push({id:uid(),action:"Allocated existing cash to equipment",recordType:"Equipment financial event",recordId:record.id,detail:type+" · "+asset.tag+" · "+money(record.amount),at:new Date().toISOString()});
+  if(window.save)save();render();return;
+ }
  if(f.id==="asset-event-form"){
   e.preventDefault();const error=$("asset-event-error"),issue=validAssetData();if(issue){error.textContent=issue;return;}
   const a=assets().find(x=>x.id===$("asset-event-target").value),type=$("asset-event-type").value,date=$("asset-event-date").value,details=$("asset-event-details").value.trim(),toLocation=$("asset-event-location").value.trim(),toCustodian=$("asset-event-custodian").value.trim(),condition=$("asset-event-condition").value;
-  if(!a||a.status==="Disposed"||!validDate(date)||!["Transfer","Maintenance","Repair","Return","Rental","Disposal","Condition update"].includes(type)||!details){error.textContent="Choose an active asset, valid event type and date, and enter details.";return;}
+  if(!a||a.status==="Disposed"||!validDate(date)||!["Transfer","Maintenance","Repair","Maintenance completed","Repair completed","Return","Rental","Disposal","Condition update"].includes(type)||!details){error.textContent="Choose an active asset, valid event type and date, and enter details.";return;}
   const from=[a.location,a.custodian].filter(Boolean).join(" / ");
   if(["Transfer","Return","Rental"].includes(type)&&(!toLocation||!toCustodian)){error.textContent="Enter the new location and the new custodian separately for this event.";return;}
   events().push({id:uid(),assetId:a.id,type,date,details,from,to:[toLocation,toCustodian].filter(Boolean).join(" / "),toLocation,toCustodian,condition:condition||"",created:new Date().toISOString()});
