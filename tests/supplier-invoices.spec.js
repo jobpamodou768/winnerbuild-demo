@@ -108,7 +108,7 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
 
     await page.locator("#inv-allocation-amount").fill("1500");
     await page.locator("#inv-allocation-form button[type=submit]").click();
-    await expect(page.getByText("Allocated: D1,500.00 · Balance: D2,500.00")).toBeVisible();
+    await expect(page.getByText("Cash allocated: D1,500.00 · Credits: D0.00 · Balance due: D3,500.00")).toBeVisible();
   });
   test("keeps reversed supplier payment allocations in history but removes them from paid balance", async ({ page }) => {
     await seedInvoiceScenario(page);
@@ -147,8 +147,43 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     await page.locator("#inv-allocation-amount").fill("1000");
     await page.locator("#inv-allocation-form button[type=submit]").click();
     await expect(page.locator("#inv-allocation-error")).toBeEmpty();
-    await expect(page.getByText("Allocated: D1,000.00 · Balance: D3,000.00")).toBeVisible();
+    await expect(page.getByText("Cash allocated: D1,000.00 · Credits: D0.00 · Balance due: D3,000.00")).toBeVisible();
     await expect(page.getByText("Partly reversed")).toBeVisible();
+  });
+
+
+  test("caps supplier credit notes at the invoice balance and does not create cash", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.locator("#inv-order").selectOption("po-1");
+    await page.locator("#inv-reference").fill("INV-CREDIT-001");
+    await page.locator("#inv-date").fill("2026-12-02");
+    await page.locator("#inv-amount").fill("5000");
+    await page.locator("#inv-form button[type=submit]").click();
+
+    const before = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.cashTransactions.length;
+    });
+    await page.locator("#inv-credit-invoice").selectOption({ label: /INV-CREDIT-001/ });
+    await page.locator("#inv-credit-reference").fill("CN-001");
+    await page.locator("#inv-credit-date").fill("2026-12-04");
+    await page.locator("#inv-credit-amount").fill("2000.01");
+    await page.locator("#inv-credit-reason").fill("Returned damaged bags agreed with supplier");
+    await page.locator("#inv-credit-form button[type=submit]").click();
+    await expect(page.locator("#inv-credit-error")).toContainText("exceeds the invoice balance");
+
+    await page.locator("#inv-credit-amount").fill("2000");
+    await page.locator("#inv-credit-form button[type=submit]").click();
+    await expect(page.getByText("CN-001 · D2,000.00")).toBeVisible();
+    await expect(page.getByText(/Cash allocated: D3,000.00 · Credits: D2,000.00 · Balance due: D0.00/)).toBeVisible();
+    const after = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return { cashCount: c.cashTransactions.length, notes: c.supplierCreditNotes };
+    });
+    expect(after.cashCount).toBe(before);
+    expect(after.notes).toHaveLength(1);
   });
 
 
