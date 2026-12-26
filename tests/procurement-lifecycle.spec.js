@@ -257,6 +257,34 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     expect(replacementResult.replacements[0].rejectedQuantity).toBe(1);
     expect(replacementResult.movements).toHaveLength(1);
     expect(replacementResult.movements[0].quantity).toBe(1);
+    expect(replacementResult.replacements[0].inspector).toBe("Site Storekeeper");
+    expect(replacementResult.replacements[0].evidenceRef).toBe("PHOTO-RPL-001");
+    expect(replacementResult.replacements[0].rejectionReason).toContain("damaged");
+    await expect(page.getByText(/Inspected by: Site Storekeeper/)).toBeVisible();
+
+    // A fully rejected replacement is retained for audit but adds no stock.
+    await page.locator("#pr-replacement-return").selectOption({ index: 1 });
+    await page.locator("#pr-replacement-quantity").fill("1");
+    await page.locator("#pr-replacement-accepted").fill("0");
+    await page.locator("#pr-replacement-rejected").fill("1");
+    await page.locator("#pr-replacement-date").fill("2026-12-07");
+    await page.locator("#pr-replacement-inspector").fill("Site Storekeeper");
+    await page.locator("#pr-replacement-rejection").fill("Replacement batch failed inspection");
+    await page.locator("#pr-replacement-notes").fill("Entire replacement batch rejected");
+    await page.locator("#pr-replacement-form button[type=submit]").click();
+    const fullyRejected = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return { stock: c.stockMovements.filter(m => m.itemId === "item-1").reduce((n,m) => n + Number(m.quantity),0),
+        replacements: c.supplierReplacements, movements: c.stockMovements.filter(m => m.type === "Supplier replacement"),
+        audit: c.procurementAuditEvents.filter(e => e.type === "Supplier replacement inspected") };
+    });
+    expect(fullyRejected.stock).toBe(3);
+    expect(fullyRejected.replacements).toHaveLength(2);
+    expect(fullyRejected.movements).toHaveLength(1);
+    expect(fullyRejected.audit.at(-1).acceptedQuantity).toBe(0);
+    expect(fullyRejected.audit.at(-1).rejectionReason).toContain("failed inspection");
+
     await page.locator("#pr-replacement-return").selectOption({ index: 1 });
     await page.locator("#pr-replacement-quantity").fill("1");
     await page.locator("#pr-replacement-accepted").fill("1");
@@ -272,7 +300,7 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
         replacements: c.supplierReplacements, movements: c.stockMovements.filter(m => m.type === "Supplier replacement") };
     });
     expect(finalReplacementState.stock).toBe(4);
-    expect(finalReplacementState.replacements).toHaveLength(2);
+    expect(finalReplacementState.replacements).toHaveLength(3);
     expect(finalReplacementState.movements).toHaveLength(2);
     expect(finalReplacementState.movements.reduce((n,m) => n + Number(m.quantity),0)).toBe(2);
   });
