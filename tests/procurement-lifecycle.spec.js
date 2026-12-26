@@ -407,4 +407,58 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     expect(rejected.balance).toBe(500);
   });
 
+  test("blocks stock totals when a supplier return has duplicate stock movements", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      const ret = { id: "ret-integrity", number: "RET-INT-1", receiptId: "grn-1",
+        receiptNumber: "GRN-0001", orderId: "po-partial", itemId: "item-1",
+        supplierId: "sup-1", projectId: "p1", quantity: 1, date: "2026-12-03",
+        reason: "Cross-record integrity test", inspector: "Storekeeper" };
+      const movement = { id: "ret-move-1", itemId: "item-1", quantity: -1,
+        type: "Supplier return", date: ret.date, projectId: "p1", orderId: "po-partial",
+        receiptId: "grn-1", receiptNumber: "GRN-0001", supplierReturnId: ret.id,
+        returnNumber: ret.number };
+      c.supplierReturns = [ret];
+      c.stockMovements.push(movement, { ...movement, id: "ret-move-2" });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="inventory"]').click();
+    await expect(page.locator(".pr-item").filter({ hasText: "Cement" })).toContainText("NaN bag");
+  });
+
+  test("blocks stock totals when a replacement crosses its supplier or receipt chain", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierReturns = [{ id: "ret-chain", number: "RET-CHAIN", receiptId: "grn-1",
+        receiptNumber: "GRN-0001", orderId: "po-partial", itemId: "item-1",
+        supplierId: "sup-1", projectId: "p1", quantity: 1, date: "2026-12-03",
+        reason: "Chain integrity test", inspector: "Storekeeper" }];
+      c.supplierReplacements = [{ id: "rpl-chain", number: "RPL-CHAIN",
+        supplierReturnId: "ret-chain", returnNumber: "RET-CHAIN", orderId: "po-partial",
+        itemId: "item-1", supplierId: "wrong-supplier", deliveredQuantity: 1,
+        acceptedQuantity: 1, rejectedQuantity: 0, quantity: 1, date: "2026-12-04",
+        notes: "Chain integrity test", inspector: "Storekeeper" }];
+      c.stockMovements.push(
+        { id: "ret-chain-move", itemId: "item-1", quantity: -1, type: "Supplier return",
+          date: "2026-12-03", projectId: "p1", orderId: "po-partial", receiptId: "grn-1",
+          receiptNumber: "GRN-0001", supplierReturnId: "ret-chain", returnNumber: "RET-CHAIN" },
+        { id: "rpl-chain-move", itemId: "item-1", quantity: 1, type: "Supplier replacement",
+          date: "2026-12-04", projectId: "p1", orderId: "po-partial", receiptId: "grn-1",
+          receiptNumber: "GRN-0001", returnNumber: "RET-CHAIN", supplierReturnId: "ret-chain",
+          supplierReplacementId: "rpl-chain", replacementNumber: "RPL-CHAIN" }
+      );
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="inventory"]').click();
+    await expect(page.locator(".pr-item").filter({ hasText: "Cement" })).toContainText("NaN bag");
+  });
+
 });
