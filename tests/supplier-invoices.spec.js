@@ -110,5 +110,34 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     await page.locator("#inv-allocation-form button[type=submit]").click();
     await expect(page.getByText("Allocated: D1,500.00 · Balance: D2,500.00")).toBeVisible();
   });
+  test("keeps reversed supplier payment allocations in history but removes them from paid balance", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierInvoices = [{
+        id: "inv-reversed", supplierId: "sup-1", orderId: "po-1", itemId: "item-1",
+        reference: "INV-REVERSED", invoiceDate: "2026-12-02", amount: 4000, currency: "GMD"
+      }];
+      c.supplierInvoiceAllocations = [{
+        id: "allocation-reversed", invoiceId: "inv-reversed", cashTransactionId: "cash-1",
+        supplierId: "sup-1", amount: 2500
+      }];
+      c.cashTransactions[0].reversedBy = "cash-reversal-1";
+      c.cashTransactions.push({
+        id: "cash-reversal-1", direction: "Received", amount: 3000, date: "2026-12-04",
+        counterparty: "Ceesay Supplies", reference: "REVERSAL cash-1", reversalOf: "cash-1"
+      });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.getByText("INV-REVERSED · D4,000.00")).toBeVisible();
+    await expect(page.getByText("Payment reversed")).toBeVisible();
+    await expect(page.getByText("Reversed — excluded from paid balance")).toBeVisible();
+    await expect(page.getByText("Allocated from cash ledger").locator("..")).toContainText("D0.00");
+    await expect(page.locator("#inv-cash option[value='cash-1']")).toHaveCount(0);
+  });
+
 
 });
