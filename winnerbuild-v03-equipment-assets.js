@@ -1,0 +1,122 @@
+/* WinnerBuild equipment asset register and lifecycle — local demonstration only. */
+(function(){
+"use strict";
+const panel=document.getElementById("panel-procurement");if(!panel)return;
+const $=id=>document.getElementById(id);
+const c=()=>company();
+const arr=k=>{if(!Array.isArray(c()[k]))c()[k]=[];return c()[k];};
+const assets=()=>arr("equipmentAssets"),events=()=>arr("equipmentAssetEvents"),receipts=()=>arr("deliveries"),orders=()=>arr("purchaseOrders"),items=()=>arr("inventoryItems"),invoices=()=>arr("supplierInvoices");
+const uid=()=> "ast-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
+const esc=s=>String(s??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
+const validDate=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(s||"")))return false;const d=new Date(s+"T00:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s;};
+const item=id=>items().find(x=>x.id===id),order=id=>orders().find(x=>x.id===id),receipt=id=>receipts().find(x=>x.id===id);
+const money=n=>"D"+Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const allUnique=(rows,key)=>{const seen=new Set();return rows.every(x=>{const v=String(x[key]||"").trim().toLowerCase();if(!v||seen.has(v))return false;seen.add(v);return true;});};
+let active=false;
+function addTab(){
+ const tabs=panel.querySelector(".pr-tabs");if(!tabs||tabs.querySelector('[data-pr-tab="asset-register"]'))return;
+ const b=document.createElement("button");b.type="button";b.dataset.prTab="asset-register";b.textContent="Individual Asset Register";tabs.appendChild(b);
+}
+function validAssetData(){
+ const ids=new Set(),tags=[],serials=[];
+ for(const a of assets()){
+  const r=receipt(a.receiptId),o=r&&order(r.orderId),it=item(a.itemId);
+  if(!a.id||ids.has(a.id)||!a.tag||!r||!o||!it||it.kind!=="Equipment"||r.itemId!==a.itemId||r.orderId!==a.orderId||r.condition!=="Accepted"||Number(r.acceptedQuantity??r.quantity)<=0||!validDate(a.registeredDate)||!["Owned","Leased","Client-owned"].includes(a.ownership)||!["New","Good","Fair","Needs repair","Out of service"].includes(a.condition)||!String(a.location||"").trim()||!["Active","Under maintenance","Disposed"].includes(a.status))return "An existing asset record has an invalid ID, tag, equipment item, accepted receipt, ownership, condition, location or status.";
+  ids.add(a.id);tags.push(a.tag);if(a.serial)serials.push(a.serial);
+ }
+ if(!allUnique(assets(),"tag")||assets().some(a=>a.serial)&&new Set(serials.map(x=>x.toLowerCase())).size!==serials.length)return "Duplicate asset tags or serial numbers exist. Reconcile the register before continuing.";
+ const eventIds=new Set();
+ for(const e of events()){
+  const a=assets().find(x=>x.id===e.assetId);
+  if(!e.id||eventIds.has(e.id)||!a||!validDate(e.date)||!["Transfer","Maintenance","Repair","Return","Rental","Disposal","Condition update"].includes(e.type)||!String(e.details||"").trim())return "An existing asset event has a missing asset, duplicate ID, invalid date, event type or details.";
+  eventIds.add(e.id);
+ }
+ return "";
+}
+function receiptOptions(){
+ return receipts().filter(r=>{const o=order(r.orderId),it=item(r.itemId);return r.condition==="Accepted"&&Number(r.acceptedQuantity??r.quantity)>0&&o&&it&&it.kind==="Equipment";}).map(r=>{
+  const n=assets().filter(a=>a.receiptId===r.id).length,accepted=Number(r.acceptedQuantity??r.quantity);
+  return {r,o,n,remaining:Math.floor(accepted)-n,it:item(r.itemId)};
+ }).filter(x=>x.remaining>0);
+}
+function invoiceOptions(poId){
+ return invoices().filter(i=>i.orderId===poId).map(i=>'<option value="'+esc(i.id)+'">'+esc(i.reference)+' · '+money(i.amount)+'</option>').join("");
+}
+function assetRows(){
+ if(!assets().length)return '<p class="pr-empty">No individual equipment assets registered yet.</p>';
+ return assets().slice().reverse().map(a=>'<article class="pr-item"><h3>'+esc(a.tag)+' · '+esc(item(a.itemId)?.name||"Equipment unavailable")+'</h3><div class="pr-meta">Serial: '+esc(a.serial||"Not recorded")+' · '+esc(a.ownership)+' · '+esc(a.condition)+'<br>Status: <strong>'+esc(a.status)+'</strong> · Location: '+esc(a.location)+' · Custodian: '+esc(a.custodian||"Not assigned")+'<br>Receipt: '+esc(receipt(a.receiptId)?.number||"Unavailable")+' · PO: '+esc(order(a.orderId)?.number||"Unavailable")+' · Invoice: '+esc(invoices().find(i=>i.id===a.invoiceId)?.reference||"Not linked")+'<br>Registered: '+esc(a.registeredDate)+' · Purchase cost: '+(Number.isFinite(Number(a.acquisitionCost))?money(a.acquisitionCost):"Not recorded")+'</div><div class="pr-actions"><button class="btn secondary" type="button" data-asset-event="'+esc(a.id)+'">Record event</button></div></article>').join("");
+}
+function eventRows(){
+ if(!events().length)return '<p class="pr-empty">No asset events recorded yet.</p>';
+ return events().slice().reverse().map(e=>'<article class="pr-item"><h3>'+esc(e.type)+' · '+esc(assets().find(a=>a.id===e.assetId)?.tag||"Asset unavailable")+'</h3><div class="pr-meta">'+esc(e.date)+' · '+esc(e.details)+(e.from?"<br>From: "+esc(e.from):"")+(e.to?" · To: "+esc(e.to):"")+'</div></article>').join("");
+}
+function render(){
+ active=true;addTab();
+ const options=receiptOptions();
+ const receiptOpts=options.map(x=>'<option value="'+esc(x.r.id)+'">'+esc(x.r.number)+' · '+esc(x.it.name)+' · '+x.remaining+' unit(s) available to register</option>').join("");
+ const eventOpts=assets().filter(a=>a.status!=="Disposed").map(a=>'<option value="'+esc(a.id)+'">'+esc(a.tag)+' · '+esc(item(a.itemId)?.name||"Equipment")+'</option>').join("");
+ const issue=validAssetData();
+ $("pr-content").innerHTML='<div class="notice"><strong>Asset-control demonstration:</strong> Individual records are created only from accepted equipment receipts. Acquisition cost is a reference from a linked supplier invoice when supplied; it is not independently verified, and no depreciation or accounting valuation is calculated.</div>'+
+ (issue?'<div class="inv-warning" role="alert">'+esc(issue)+'</div>':'')+
+ '<div class="pr-layout"><section class="card"><h2>Individual equipment assets</h2><div class="pr-list">'+assetRows()+'</div></section><section class="card"><h2>Register received equipment</h2><form id="asset-register-form">'+
+ '<div class="field"><label for="asset-receipt">Accepted equipment delivery *</label><select id="asset-receipt" required><option value="">Choose accepted receipt</option>'+receiptOpts+'</select></div>'+
+ '<div class="field"><label for="asset-count">Number of individual units *</label><input id="asset-count" type="number" min="1" step="1" required></div>'+
+ '<div class="field"><label for="asset-tags">Asset tags (one per line, required) *</label><textarea id="asset-tags" required maxlength="2000" placeholder="WB-EQ-0001&#10;WB-EQ-0002"></textarea></div>'+
+ '<div class="field"><label for="asset-serials">Serial numbers (one per line, optional)</label><textarea id="asset-serials" maxlength="2000" placeholder="Leave a blank line for a unit without a serial number"></textarea></div>'+
+ '<div class="field"><label for="asset-ownership">Ownership *</label><select id="asset-ownership"><option>Owned</option><option>Leased</option><option>Client-owned</option></select></div>'+
+ '<div class="field"><label for="asset-condition">Condition at registration *</label><select id="asset-condition"><option>New</option><option>Good</option><option>Fair</option><option>Needs repair</option><option>Out of service</option></select></div>'+
+ '<div class="field"><label for="asset-location">Current location *</label><input id="asset-location" required maxlength="120" placeholder="Store, yard or project site"></div>'+
+ '<div class="field"><label for="asset-custodian">Current custodian / responsible person</label><input id="asset-custodian" maxlength="120"></div>'+
+ '<div class="field"><label for="asset-invoice">Linked supplier invoice (optional)</label><select id="asset-invoice"><option value="">No invoice linked</option></select></div>'+
+ '<div class="field"><label for="asset-cost">Acquisition cost per unit (GMD, optional)</label><input id="asset-cost" type="number" min="0" step="0.01"></div>'+
+ '<div class="field"><label for="asset-date">Registration date *</label><input id="asset-date" type="date" required value="'+new Date().toISOString().slice(0,10)+'"></div>'+
+ '<p class="pr-note">Each physical unit gets its own unique tag. The number of tags must exactly match the unit count and cannot exceed the unregistered accepted quantity on the selected receipt. Serial numbers, when supplied, must also be unique.</p><div class="form-actions"><button class="btn primary" type="submit" '+(issue||!options.length?'disabled':'')+'>Register asset units</button></div><p id="asset-register-error" class="pr-note" role="status"></p></form></section></div>'+
+ '<div class="pr-layout" style="margin-top:14px"><section class="card"><h2>Asset event history</h2><div class="pr-list">'+eventRows()+'</div></section><section class="card"><h2>Record asset event</h2><form id="asset-event-form">'+
+ '<div class="field"><label for="asset-event-target">Asset *</label><select id="asset-event-target" required><option value="">Choose asset</option>'+eventOpts+'</select></div>'+
+ '<div class="field"><label for="asset-event-type">Event type *</label><select id="asset-event-type"><option>Transfer</option><option>Maintenance</option><option>Repair</option><option>Return</option><option>Rental</option><option>Disposal</option><option>Condition update</option></select></div>'+
+ '<div class="field"><label for="asset-event-date">Event date *</label><input id="asset-event-date" type="date" required value="'+new Date().toISOString().slice(0,10)+'"></div>'+
+ '<div class="field"><label for="asset-event-details">Details / work performed *</label><textarea id="asset-event-details" required maxlength="500"></textarea></div>'+
+ '<div class="field"><label for="asset-event-to">New location / recipient / custodian</label><input id="asset-event-to" maxlength="160"></div>'+
+ '<div class="field"><label for="asset-event-condition">Updated condition (if changed)</label><select id="asset-event-condition"><option value="">No condition change</option><option>New</option><option>Good</option><option>Fair</option><option>Needs repair</option><option>Out of service</option></select></div>'+
+ '<div class="form-actions"><button class="btn primary" type="submit" '+(issue||!assets().length?'disabled':'')+'>Save asset event</button></div><p id="asset-event-error" class="pr-note" role="status"></p></form></section></div>'+
+ '<p class="pr-note">A transfer or return updates the recorded custodian/location; maintenance and repair events update condition only when a new condition is selected. Disposal changes status but preserves the asset and its history. This prototype does not yet enforce role-based approvals or prevent browser-local record tampering.</p>';
+ const select=$("asset-receipt"),invoice=$("asset-invoice");
+ if(select)select.addEventListener("change",()=>{const x=options.find(y=>y.r.id===select.value);invoice.innerHTML='<option value="">No invoice linked</option>'+(x?invoiceOptions(x.o.id):"");});
+ panel.querySelectorAll("[data-asset-event]").forEach(b=>b.addEventListener("click",()=>{$("asset-event-target").value=b.dataset.assetEvent;$("asset-event-target").focus();}));
+}
+panel.addEventListener("click",e=>{
+ const b=e.target.closest("[data-pr-tab]");
+ if(!b||b.dataset.prTab!=="asset-register")return;
+ e.preventDefault();panel.querySelectorAll(".pr-tabs button").forEach(x=>x.classList.toggle("active",x===b));render();
+});
+panel.addEventListener("submit",e=>{
+ const f=e.target;if(!(f instanceof HTMLFormElement))return;
+ if(f.id==="asset-register-form"){
+  e.preventDefault();const error=$("asset-register-error"),issue=validAssetData();if(issue){error.textContent=issue;return;}
+  const r=receipt($("asset-receipt").value),o=r&&order(r.orderId),it=r&&item(r.itemId),count=Number($("asset-count").value),tags=$("asset-tags").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),serialLines=$("asset-serials").value.split(/\r?\n/).map(x=>x.trim()),serials=serialLines.length===1&&!serialLines[0]?[]:serialLines;
+  const used=assets().filter(a=>a.receiptId===r?.id).length,remaining=Math.floor(Number(r?.acceptedQuantity??r?.quantity))-used,date=$("asset-date").value,cost=$("asset-cost").value===""?null:Number($("asset-cost").value),invoiceId=$("asset-invoice").value,invoice=invoices().find(i=>i.id===invoiceId);
+  if(!r||!o||!it||it.kind!=="Equipment"||r.condition!=="Accepted"||!Number.isInteger(count)||count<1||count>remaining||tags.length!==count||tags.some(x=>!x)||new Set(tags.map(x=>x.toLowerCase())).size!==tags.length||tags.some(t=>assets().some(a=>String(a.tag).toLowerCase()===t.toLowerCase()))){error.textContent="Choose a valid accepted equipment receipt, and enter exactly one unique asset tag for each remaining physical unit.";return;}
+  if(serials.length&&serials.length!==count||serials.some(x=>!x&&serials.length===count)||serials.filter(Boolean).some(x=>assets().some(a=>a.serial&&String(a.serial).toLowerCase()===x.toLowerCase()))||serials.filter(Boolean).length!==new Set(serials.filter(Boolean).map(x=>x.toLowerCase())).size){error.textContent="Serial numbers must be blank or supplied once per unit, and every supplied serial number must be unique.";return;}
+  if(!validDate(date)||!["Owned","Leased","Client-owned"].includes($("asset-ownership").value)||!["New","Good","Fair","Needs repair","Out of service"].includes($("asset-condition").value)||!$("asset-location").value.trim()||cost!==null&&(!Number.isFinite(cost)||cost<0)||invoiceId&&(!invoice||invoice.orderId!==o.id)){error.textContent="Check the registration date, ownership, condition, location, cost and invoice link. An invoice must belong to the same purchase order.";return;}
+  for(let n=0;n<count;n++){const a={id:uid(),tag:tags[n],serial:serials[n]||"",itemId:it.id,orderId:o.id,receiptId:r.id,invoiceId:invoiceId||"",acquisitionCost:cost,ownership:$("asset-ownership").value,condition:$("asset-condition").value,status:$("asset-condition").value==="Out of service"?"Under maintenance":"Active",location:$("asset-location").value.trim(),custodian:$("asset-custodian").value.trim(),registeredDate:date,created:new Date().toISOString()};assets().push(a);events().push({id:uid(),assetId:a.id,type:"Condition update",date,details:"Asset registered from accepted delivery receipt "+r.number+"; initial condition "+a.condition+".",to:a.location});}
+  if(window.save)save();render();return;
+ }
+ if(f.id==="asset-event-form"){
+  e.preventDefault();const error=$("asset-event-error"),issue=validAssetData();if(issue){error.textContent=issue;return;}
+  const a=assets().find(x=>x.id===$("asset-event-target").value),type=$("asset-event-type").value,date=$("asset-event-date").value,details=$("asset-event-details").value.trim(),to=$("asset-event-to").value.trim(),condition=$("asset-event-condition").value;
+  if(!a||a.status==="Disposed"||!validDate(date)||!["Transfer","Maintenance","Repair","Return","Rental","Disposal","Condition update"].includes(type)||!details){error.textContent="Choose an active asset, valid event type and date, and enter details.";return;}
+  const from=[a.location,a.custodian].filter(Boolean).join(" / ");
+  if(["Transfer","Return","Rental"].includes(type)&&!to){error.textContent="Enter the new location, recipient or custodian for this event.";return;}
+  events().push({id:uid(),assetId:a.id,type,date,details,from,to,condition:condition||"",created:new Date().toISOString()});
+  if(["Transfer","Return","Rental"].includes(type)){a.location=to;a.custodian=to;}
+  if(condition)a.condition=condition;
+  if(type==="Maintenance"||type==="Repair")a.status="Under maintenance";
+  if(type==="Disposal")a.status="Disposed";
+  if(type==="Return"&&a.status!=="Disposed")a.status="Active";
+  if(window.save)save();render();return;
+ }
+});
+const oldShow=window.showPanel;window.showPanel=function(name){oldShow(name);if(name==="procurement"){active=false;addTab();}};
+const oldRender=window.render;window.render=function(){oldRender();if(panel.classList.contains("active")){if(active)render();else addTab();}};
+addTab();
+})();
