@@ -240,12 +240,33 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await page.locator("#asset-event-form button[type=submit]").click();
     await expect(page.locator(".pr-layout").first().locator(".pr-item").filter({ hasText: "WB-OWN-001" }).getByText(/Status: Active/)).toBeVisible();
 
+    await page.locator("#asset-event-target").selectOption({ label: /WB-OWN-001/ });
+    await page.locator("#asset-event-type").selectOption("Maintenance");
+    await page.locator("#asset-event-date").fill("2026-12-11");
+    await page.locator("#asset-event-details").fill("Maintenance started before disposal");
+    await page.locator("#asset-event-form button[type=submit]").click();
+    await expect(page.locator(".pr-layout").first().locator(".pr-item").filter({ hasText: "WB-OWN-001" }).getByText(/Status: Under maintenance/)).toBeVisible();
+
+    await page.locator("#asset-event-target").selectOption({ label: /WB-OWN-001/ });
+    await page.locator("#asset-event-type").selectOption("Disposal");
+    await page.locator("#asset-event-date").fill("2026-12-12");
+    await page.locator("#asset-event-details").fill("Disposed after maintenance assessment");
+    await page.locator("#asset-event-form button[type=submit]").click();
+    await expect(page.locator(".pr-layout").first().locator(".pr-item").filter({ hasText: "WB-OWN-001" }).getByText(/Status: Disposed/)).toBeVisible();
+
     await page.locator("#asset-event-target").selectOption({ label: /WB-LEASE-001/ });
     await page.locator("#asset-event-type").selectOption("Disposal");
     await page.locator("#asset-event-date").fill("2026-12-12");
     await page.locator("#asset-event-details").fill("Attempted disposal of leased equipment");
     await page.locator("#asset-event-form button[type=submit]").click();
     await expect(page.locator("#asset-event-error")).toContainText("Only Owned equipment can be rented out");
+
+    await page.locator("#asset-event-target").selectOption({ label: /WB-LEASE-001/ });
+    await page.locator("#asset-event-type").selectOption("Maintenance");
+    await page.locator("#asset-event-date").fill("2026-12-12");
+    await page.locator("#asset-event-details").fill("Leased asset requires maintenance before hand-back");
+    await page.locator("#asset-event-form button[type=submit]").click();
+    await expect(page.locator(".pr-layout").first().locator(".pr-item").filter({ hasText: "WB-LEASE-001" }).getByText(/Status: Under maintenance/)).toBeVisible();
 
     await page.locator("#asset-event-type").selectOption("Return");
     await page.locator("#asset-event-date").fill("2026-12-12");
