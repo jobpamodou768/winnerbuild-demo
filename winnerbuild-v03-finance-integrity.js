@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 const validDate=s=>{
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(s||"")))return false;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(s||"")))return false;
  const d=new Date(s+"T00:00:00Z");
  return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s;
 };
