@@ -31,7 +31,7 @@ const invoicePaid=i=>allocations().filter(a=>a.invoiceId===i.id&&allocationActiv
 const assetCashDirections={"Maintenance cost":"Paid","Repair cost":"Paid","Rental expense":"Paid","Operating cost":"Paid","Rental income":"Received","Disposal proceeds":"Received"};
 const validAssetCashEvent=e=>{const a=equipmentAssets().find(x=>x.id===e.assetId),c=cashEntry(e.cashTransactionId),direction=assetCashDirections[e.type];return !!(a&&c&&direction&&c.direction===direction&&(cashState(c)==="active"||cashState(c)==="reversed")&&e.date===c.date&&Number.isInteger(cents(e.amount))&&cents(e.amount)>0&&cents(e.amount)<=cents(c.amount)&&String(e.details||"").trim());};
 const assetCashActive=e=>{const c=cashEntry(e.cashTransactionId);return validAssetCashEvent(e)&&cashState(c)==="active";};
-const paymentAllocated=c=>cashState(c)==="active"?(allocations().filter(a=>a.cashTransactionId===c.id&&allocationActive(a)).reduce((sum,a)=>sum+cents(a.amount),0)+assetCashEvents().filter(e=>e.cashTransactionId===c.id).reduce((sum,e)=>sum+(assetCashActive(e)?cents(e.amount):Infinity),0)):0;
+const paymentAllocated=c=>["active","reversed"].includes(cashState(c))?(allocations().filter(a=>a.cashTransactionId===c.id&&validAllocation(a)).reduce((sum,a)=>sum+cents(a.amount),0)+assetCashEvents().filter(e=>e.cashTransactionId===c.id).reduce((sum,e)=>sum+(validAssetCashEvent(e)?cents(e.amount):Infinity),0)):0;
 const audit=(action,type,id,detail)=>{const rows=arr("financeAuditEvents");rows.push({id:uid(),action,recordType:type,recordId:id,detail:String(detail||"").slice(0,180),at:new Date().toISOString()});};
 const fmtDate=s=>esc(s||"Not recorded");
 function validHistory(){
