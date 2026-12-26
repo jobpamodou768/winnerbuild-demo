@@ -59,6 +59,31 @@ test.describe("WinnerBuild finance integrity", () => {
     expect(issues).toEqual([]);
   });
 
+  test("excludes both sides of a valid reversal from current cash totals but retains raw ledger history", async ({ page }) => {
+    const result = await page.evaluate(() => {
+      const rows = [
+        { id: "active-paid", direction: "Paid", amount: 25, date: "2026-01-03" },
+        { id: "reversed-paid", direction: "Paid", amount: 80, date: "2026-01-01", reversedBy: "reverse-80" },
+        { id: "reverse-80", direction: "Received", amount: 80, date: "2026-01-02", reversalOf: "reversed-paid" }
+      ];
+      return {
+        issues: WBFinanceIntegrity.validateCash(rows),
+        effective: WBFinanceIntegrity.effectiveCash(rows).map(x => x.id)
+      };
+    });
+    expect(result.issues).toEqual([]);
+    expect(result.effective).toEqual(["active-paid"]);
+  });
+
+  test("rejects a reversal dated before its original transaction", async ({ page }) => {
+    const issues = await page.evaluate(() => WBFinanceIntegrity.validateCash([
+      { id: "original", direction: "Paid", amount: 50, date: "2026-01-10", reversedBy: "reverse" },
+      { id: "reverse", direction: "Received", amount: 50, date: "2026-01-09", reversalOf: "original" }
+    ]));
+    expect(issues.join(" ")).toContain("does not correctly match");
+    expect(issues.join(" ")).toContain("invalid reversal link");
+  });
+
   test("marks a saved reconciliation stale when an entry is added or changed", async ({ page }) => {
     const result = await page.evaluate(() => {
       const initial = [{ id: "one", direction: "Paid", amount: 40, date: "2026-01-05", projectId: "p1" }];
