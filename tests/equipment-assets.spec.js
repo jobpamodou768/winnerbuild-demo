@@ -195,4 +195,85 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
   });
 
 
+  test("enforces ownership, rental, return, disposal and maintenance state transitions", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.equipmentAssets = [
+        { id: "owned-life", tag: "WB-OWN-001", itemId: "eq-1", orderId: "po-eq", receiptId: "grn-eq",
+          registeredDate: "2026-12-03", ownership: "Owned", condition: "Good", status: "Active",
+          location: "Main yard", custodian: "Storekeeper", acquisitionCost: null, invoiceId: "" },
+        { id: "leased-life", tag: "WB-LEASE-001", itemId: "eq-1", orderId: "po-eq", receiptId: "grn-eq",
+          registeredDate: "2026-12-03", ownership: "Leased", condition: "Good", status: "Active",
+          location: "Main yard", custodian: "Storekeeper", acquisitionCost: null, invoiceId: "" }
+      ];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="asset-register"]').click();
+
+    await page.locator("#asset-event-target").selectOption({ label: /WB-OWN-001/ });
+    await page.locator("#asset-event-type").selectOption("Rental");
+    await page.locator("#asset-event-date").fill("2026-12-10");
+    await page.locator("#asset-event-details").fill("Rented to project customer");
+    await page.locator("#asset-event-location").fill("Customer site");
+    await page.locator("#asset-event-custodian").fill("Customer operator");
+    await page.locator("#asset-event-form button[type=submit]").click();
+    await expect(page.locator(".pr-layout").first().locator(".pr-item").filter({ hasText: "WB-OWN-001" }).getByText(/Status: Rented out/)).toBeVisible();
+
+    await page.locator("#asset-finance-asset").selectOption({ label: /WB-OWN-001/ });
+    await page.locator("#asset-finance-type").selectOption("Rental income");
+    await page.locator("#asset-finance-cash").selectOption("cash-rent-1");
+    await page.locator("#asset-finance-amount").fill("1000");
+    await page.locator("#asset-finance-details").fill("Rental receipt");
+    await page.locator("#asset-finance-form button[type=submit]").click();
+    await expect(page.getByText(/Rental income · WB-OWN-001 · D1,000.00/)).toBeVisible();
+
+    await page.locator("#asset-event-target").selectOption({ label: /WB-OWN-001/ });
+    await page.locator("#asset-event-type").selectOption("Return");
+    await page.locator("#asset-event-date").fill("2026-12-11");
+    await page.locator("#asset-event-details").fill("Equipment returned and inspected");
+    await page.locator("#asset-event-location").fill("Main yard");
+    await page.locator("#asset-event-custodian").fill("Storekeeper");
+    await page.locator("#asset-event-form button[type=submit]").click();
+    await expect(page.locator(".pr-layout").first().locator(".pr-item").filter({ hasText: "WB-OWN-001" }).getByText(/Status: Active/)).toBeVisible();
+
+    await page.locator("#asset-event-target").selectOption({ label: /WB-LEASE-001/ });
+    await page.locator("#asset-event-type").selectOption("Disposal");
+    await page.locator("#asset-event-date").fill("2026-12-12");
+    await page.locator("#asset-event-details").fill("Attempted disposal of leased equipment");
+    await page.locator("#asset-event-form button[type=submit]").click();
+    await expect(page.locator("#asset-event-error")).toContainText("Only Owned and Active equipment can be rented out or disposed");
+
+    await page.locator("#asset-event-type").selectOption("Return");
+    await page.locator("#asset-event-date").fill("2026-12-12");
+    await page.locator("#asset-event-details").fill("Returned to equipment owner");
+    await page.locator("#asset-event-location").fill("Lessor depot");
+    await page.locator("#asset-event-custodian").fill("Lessor representative");
+    await page.locator("#asset-event-form button[type=submit]").click();
+    await expect(page.locator(".pr-layout").first().locator(".pr-item").filter({ hasText: "WB-LEASE-001" }).getByText(/Status: Returned/)).toBeVisible();
+    await expect(page.locator("#asset-event-target option").filter({ hasText: "WB-LEASE-001" })).toHaveCount(0);
+  });
+
+  test("rejects maintenance completion unless maintenance or repair is in progress", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.locator("#asset-receipt").selectOption("grn-eq");
+    await page.locator("#asset-count").fill("1");
+    await page.locator("#asset-tags").fill("WB-STATE-001");
+    await page.locator("#asset-location").fill("Main equipment yard");
+    await page.locator("#asset-register-form button[type=submit]").click();
+    await expect(page.getByText("WB-STATE-001 · Concrete Mixer")).toBeVisible();
+
+    await page.locator("#asset-event-target").selectOption({ label: /WB-STATE-001/ });
+    await page.locator("#asset-event-type").selectOption("Maintenance completed");
+    await page.locator("#asset-event-date").fill("2026-12-13");
+    await page.locator("#asset-event-details").fill("Attempted completion without maintenance start");
+    await page.locator("#asset-event-form button[type=submit]").click();
+    await expect(page.locator("#asset-event-error")).toContainText("maintenance completion requires an asset Under maintenance");
+    await expect(page.locator(".pr-layout").first().locator(".pr-item").filter({ hasText: "WB-STATE-001" }).getByText(/Status: Active/)).toBeVisible();
+  });
+
+
 });
