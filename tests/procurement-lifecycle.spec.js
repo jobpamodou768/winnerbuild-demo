@@ -303,7 +303,8 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await expect(page.locator(".inv-record").filter({ hasText: "CN-WRONG-RETURN" })).toHaveCount(0);
     await expect(page.locator(".inv-record").filter({ hasText: "Supplier credit for returned goods" })).toContainText("Pending");
     await expect(page.locator(".inv-record").filter({ hasText: "INV-RETURN-LINK" })).toContainText("Balance due: D1,000.00");
-    page.on("dialog", dialog => dialog.accept("Return inspected; supplier credit document checked for demo."));
+    let promptAnswer = "Return inspected; supplier credit document checked for demo.";
+    page.on("dialog", dialog => dialog.accept(promptAnswer));
     await page.locator('[data-credit-action="approve"]').click();
     const approved = await page.evaluate(() => {
       const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
@@ -322,7 +323,7 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await page.locator("#inv-credit-amount").fill("200");
     await page.locator("#inv-credit-reason").fill("Additional unsupported supplier claim");
     await page.locator("#inv-credit-form button[type=submit]").click();
-    page.once("dialog", dialog => dialog.accept("Supporting supplier evidence was not provided."));
+    promptAnswer = "Supporting supplier evidence was not provided.";
     await page.locator('[data-credit-action="reject"]').click();
     const rejected = await page.evaluate(() => {
       const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
