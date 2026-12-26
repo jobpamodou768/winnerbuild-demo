@@ -227,6 +227,10 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await page.locator("#pr-replacement-form button[type=submit]").click();
     await expect(page.locator("#pr-replacement-error")).toContainText("cannot exceed the outstanding quantity");
     await page.locator("#pr-replacement-quantity").fill("2");
+    await page.locator("#pr-replacement-accepted").fill("2");
+    await page.locator("#pr-replacement-rejected").fill("1");
+    await page.locator("#pr-replacement-form button[type=submit]").click();
+    await expect(page.locator("#pr-replacement-error")).toContainText("must exactly equal");
     await page.locator("#pr-replacement-accepted").fill("1");
     await page.locator("#pr-replacement-rejected").fill("1");
     await page.locator("#pr-replacement-form button[type=submit]").click();
