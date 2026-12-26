@@ -485,6 +485,7 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
       localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
     });
     await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
     await page.locator('[data-pr-tab="inventory"]').click();
     await expect(page.locator(".pr-item").filter({ hasText: "Cement" })).toContainText("NaN bag");
   });
