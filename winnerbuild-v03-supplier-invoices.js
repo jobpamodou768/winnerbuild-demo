@@ -4,7 +4,7 @@
 const panel=document.getElementById("panel-invoices");if(!panel)return;
 const $=id=>document.getElementById(id), companyData=()=>company();
 const arr=k=>{if(!Array.isArray(companyData()[k]))companyData()[k]=[];return companyData()[k];};
-const invoices=()=>arr("supplierInvoices"), allocations=()=>arr("supplierInvoiceAllocations");
+const invoices=()=>arr("supplierInvoices"), allocations=()=>arr("supplierInvoiceAllocations"), assetCashEvents=()=>arr("equipmentAssetFinancialEvents"), equipmentAssets=()=>arr("equipmentAssets");
 const cash=()=>arr("cashTransactions"), orders=()=>arr("purchaseOrders"), receipts=()=>arr("deliveries"), suppliers=()=>arr("suppliers"), items=()=>arr("inventoryItems");
 const uid=()=> "inv-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
 const esc=s=>String(s??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
@@ -26,7 +26,9 @@ const acceptedForOrder=o=>{
 };
 const validAllocation=a=>{const i=invoices().find(x=>x.id===a.invoiceId),c=cashEntry(a.cashTransactionId);return !!(i&&c&&c.direction==="Paid"&&!c.reversalOf&&!c.reversedBy&&validDate(c.date)&&Number.isInteger(cents(a.amount))&&cents(a.amount)>0&&a.supplierId===i.supplierId&&(!c.counterparty||String(c.counterparty).trim().toLowerCase()===String(supplier(i.supplierId)?.name||"").trim().toLowerCase()));};
 const invoicePaid=i=>allocations().filter(a=>a.invoiceId===i.id&&validAllocation(a)).reduce((sum,a)=>sum+cents(a.amount),0);
-const paymentAllocated=c=>allocations().filter(a=>a.cashTransactionId===c.id&&validAllocation(a)).reduce((sum,a)=>sum+cents(a.amount),0);
+const assetCashDirections={"Maintenance cost":"Paid","Repair cost":"Paid","Rental expense":"Paid","Operating cost":"Paid","Rental income":"Received","Disposal proceeds":"Received"};
+const validAssetCashEvent=e=>{const a=equipmentAssets().find(x=>x.id===e.assetId),c=cashEntry(e.cashTransactionId),direction=assetCashDirections[e.type];return !!(a&&c&&direction&&c.direction===direction&&!c.reversalOf&&!c.reversedBy&&validDate(c.date)&&e.date===c.date&&Number.isInteger(cents(e.amount))&&cents(e.amount)>0&&String(e.details||"").trim()&&(a.status!=="Disposed"||e.type==="Disposal proceeds")&&(e.type!=="Disposal proceeds"||a.status==="Disposed"));};
+const paymentAllocated=c=>allocations().filter(a=>a.cashTransactionId===c.id&&validAllocation(a)).reduce((sum,a)=>sum+cents(a.amount),0)+assetCashEvents().filter(e=>e.cashTransactionId===c.id).reduce((sum,e)=>sum+(Number.isInteger(cents(e.amount))&&cents(e.amount)>0?cents(e.amount):Infinity),0);
 const audit=(action,type,id,detail)=>{const rows=arr("financeAuditEvents");rows.push({id:uid(),action,recordType:type,recordId:id,detail:String(detail||"").slice(0,180),at:new Date().toISOString()});};
 const fmtDate=s=>esc(s||"Not recorded");
 function validHistory(){
@@ -35,6 +37,7 @@ function validHistory(){
   if(!i.id||ids.has(i.id)||!supplier(i.supplierId)||!order(i.orderId)||!validDate(i.invoiceDate)||i.dueDate&&(!validDate(i.dueDate)||i.dueDate<i.invoiceDate)||!Number.isInteger(cents(i.amount))||cents(i.amount)<=0||!String(i.reference||"").trim()||order(i.orderId).supplierId!==i.supplierId||order(i.orderId).itemId!==i.itemId||!Number.isFinite(acceptedForOrder(order(i.orderId))))return "An existing invoice has a duplicate ID or invalid supplier, order, date, reference, amount or accepted-delivery link.";
   const key=i.supplierId+"|"+String(i.reference).trim().toLowerCase();if(refs.has(key))return "Duplicate supplier invoice references exist. Reconcile the invoice register before continuing.";ids.add(i.id);refs.add(key);
  }
+ for(const e of assetCashEvents())if(!e.id||!validAssetCashEvent(e))return "An equipment cost or income allocation has an invalid asset, Finance cash entry, direction, date or amount. Correct it in the Individual Asset Register before allocating supplier payments.";
  const allocIds=new Set();
  for(const a of allocations()){
   const i=invoices().find(x=>x.id===a.invoiceId),c=cashEntry(a.cashTransactionId);
