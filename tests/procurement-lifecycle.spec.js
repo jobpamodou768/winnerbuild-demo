@@ -71,6 +71,12 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
 
     await page.getByRole("button", { name: /Supplier Invoices/ }).click();
     await expect(page.locator("#inv-order option[value='po-partial']")).toHaveCount(1);
+    await page.locator("#inv-order").selectOption("po-partial");
+    await page.locator("#inv-reference").fill("INV-CLOSED-OVER");
+    await page.locator("#inv-date").fill("2026-12-02");
+    await page.locator("#inv-amount").fill("2000.01");
+    await page.locator("#inv-form button[type=submit]").click();
+    await expect(page.locator("#inv-error")).toContainText("exceeds the value of accepted deliveries");
   });
 
   test("allows a draft order to be issued and cancelled orders require a reason", async ({ page }) => {
