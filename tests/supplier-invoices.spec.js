@@ -74,4 +74,41 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     await page.locator("#inv-allocation-form button[type=submit]").click();
     await expect(page.locator("#inv-allocation-error")).toContainText("exceeds the remaining unallocated cash payment");
   });
+  test("reserves cash already allocated to equipment costs before supplier invoice payment", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.equipmentAssets = [{
+        id: "asset-1", tag: "WB-GEN-001", itemId: "generator-1", orderId: "po-eq",
+        receiptId: "grn-eq", registeredDate: "2026-12-02", ownership: "Owned",
+        condition: "Good", status: "Active", location: "Main yard"
+      }];
+      c.equipmentAssetFinancialEvents = [{
+        id: "asset-cost-1", assetId: "asset-1", type: "Repair cost",
+        date: "2026-12-03", cashTransactionId: "cash-1", amount: 1500,
+        details: "Generator repair"
+      }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.getByRole("heading", { name: "Supplier Invoices & Payments" })).toBeVisible();
+    await page.locator("#inv-order").selectOption("po-1");
+    await page.locator("#inv-reference").fill("INV-CROSS-001");
+    await page.locator("#inv-date").fill("2026-12-02");
+    await page.locator("#inv-amount").fill("4000");
+    await page.locator("#inv-form button[type=submit]").click();
+
+    await page.locator("#inv-cash").selectOption("cash-1");
+    await page.locator("#inv-target").selectOption({ label: /INV-CROSS-001/ });
+    await page.locator("#inv-allocation-amount").fill("1600");
+    await page.locator("#inv-allocation-form button[type=submit]").click();
+    await expect(page.locator("#inv-allocation-error")).toContainText("remaining unallocated cash payment");
+
+    await page.locator("#inv-allocation-amount").fill("1500");
+    await page.locator("#inv-allocation-form button[type=submit]").click();
+    await expect(page.getByText("Allocated: D1,500.00 · Balance: D2,500.00")).toBeVisible();
+  });
+
 });
