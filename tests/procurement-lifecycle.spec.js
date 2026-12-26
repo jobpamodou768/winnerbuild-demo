@@ -132,4 +132,40 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     });
     expect(status).toBe("Partially received");
   });
+
+  test("records mixed accepted and rejected quantities without stocking rejected goods or invoicing them", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.locator('[data-pr-tab="receipts"]').click();
+    await page.locator("#pr-r-order").selectOption("po-partial");
+    await page.locator("#pr-r-quantity").fill("3");
+    await page.locator("#pr-r-rejected").fill("2");
+    await page.locator("#pr-r-date").fill("2026-12-03");
+    await page.locator("#pr-receipt-form button[type=submit]").click();
+
+    const result = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      const receipt = c.deliveries.find(x => x.orderId === "po-partial" && x.date === "2026-12-03");
+      return {
+        order: c.purchaseOrders.find(x => x.id === "po-partial"),
+        receipt,
+        movement: c.stockMovements.find(x => x.receiptId === receipt?.id)
+      };
+    });
+    expect(result.receipt.acceptedQuantity).toBe(3);
+    expect(result.receipt.rejectedQuantity).toBe(2);
+    expect(result.receipt.quantity).toBe(3);
+    expect(result.receipt.condition).toBe("Partially accepted");
+    expect(result.order.received).toBe(7);
+    expect(result.order.status).toBe("Partially received");
+    expect(result.movement.quantity).toBe(3);
+
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await page.locator("#inv-order").selectOption("po-partial");
+    await page.locator("#inv-reference").fill("INV-MIXED-OVER");
+    await page.locator("#inv-date").fill("2026-12-03");
+    await page.locator("#inv-amount").fill("3500.01");
+    await page.locator("#inv-form button[type=submit]").click();
+    await expect(page.locator("#inv-error")).toContainText("exceeds the value of accepted deliveries");
+  });
 });
