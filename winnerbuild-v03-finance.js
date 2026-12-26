@@ -10,23 +10,24 @@ const n=x=>Number.isFinite(Number(x))?Number(x):0, money=x=>"D"+n(x).toLocaleStr
 const today=()=>new Date().toISOString().slice(0,10), projects=()=>c().projects||[];
 let tab="cash";
 const cash=()=>arr("cashTransactions"), obligations=()=>arr("financeObligations"), budgets=()=>arr("projectBudgets"), audits=()=>arr("financeAuditEvents"), reconciliations=()=>arr("financeReconciliations");
+const effectiveCash=()=>window.WBFinanceIntegrity?window.WBFinanceIntegrity.effectiveCash(cash()):cash().filter(x=>!x.reversalOf&&!x.reversedBy);
 const project=id=>projects().find(x=>String(x.id)===String(id));
 const projectOptions=()=>'<option value="">General / not linked</option>'+projects().map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("");
 function audit(action,recordType,recordId,detail){audits().push({id:uid(),action,recordType,recordId,detail:String(detail||"").slice(0,180),at:new Date().toISOString()});}
 function field(label,id,type,value,extra){return '<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" value="'+esc(value||"")+'" '+(extra||"")+'></div>';}
 function metric(label,value,note){return '<article class="card"><div class="metric-top"><span>'+label+'</span><span class="metric-icon">◈</span></div><div class="metric-value">'+value+'</div><div class="metric-note">'+note+'</div></article>';}
 function totals(){
- const received=cash().filter(x=>x.direction==="Received"),paid=cash().filter(x=>x.direction==="Paid"),open=obligations().filter(x=>x.status==="Open");
+ const ledger=effectiveCash(),received=ledger.filter(x=>x.direction==="Received"),paid=ledger.filter(x=>x.direction==="Paid"),open=obligations().filter(x=>x.status==="Open");
  return {received:received.reduce((s,x)=>s+n(x.amount),0),paid:paid.reduce((s,x)=>s+n(x.amount),0),receivable:open.filter(x=>x.kind==="Receivable").reduce((s,x)=>s+n(x.amount),0),payable:open.filter(x=>x.kind==="Payable").reduce((s,x)=>s+n(x.amount),0),receivedCount:received.length,paidCount:paid.length};
 }
-function summary(){const t=totals();return '<div class="grid">'+metric("Money received",money(t.received),t.receivedCount+" receipt entries")+metric("Money paid",money(t.paid),t.paidCount+" payment entries")+metric("Net recorded cash movement",money(t.received-t.paid),"Received minus paid; not profit")+metric("Open receivables",money(t.receivable),"Amounts expected from others")+metric("Open payables",money(t.payable),"Amounts owed to others")+'</div>';}
+function summary(){const t=totals();return '<div class="grid">'+metric("Unreversed receipts",money(t.received),t.receivedCount+" active receipt entries")+metric("Unreversed payments",money(t.paid),t.paidCount+" active payment entries")+metric("Net cash movement after reversals",money(t.received-t.paid),"Unreversed receipts minus payments; not profit")+metric("Open receivables",money(t.receivable),"Amounts expected from others")+metric("Open payables",money(t.payable),"Amounts owed to others")+'</div>';}
 function cashRows(){
  const xs=cash().slice().reverse();
  return xs.length?xs.map(x=>'<article class="fin-record"><div><strong>'+esc(x.direction==="Received"?"Money received":"Money paid")+' · '+money(x.amount)+'</strong><small>'+esc(x.date)+' · '+esc(x.category)+' · '+esc(project(x.projectId)?.name||"General / no project")+'</small><small>'+esc(x.counterparty||"Party not specified")+(x.reference?" · Ref: "+esc(x.reference):"")+'</small><small>'+(x.reversalOf?"Reversal of "+esc(x.reversalOf):x.reversedBy?"Reversed by "+esc(x.reversedBy):"Original entry")+'</small></div><div class="fin-actions">'+(x.reversedBy||x.reversalOf?"<span class=\"fin-tag\">Correction linked</span>":'<button class="btn secondary" type="button" data-fin-reverse="'+esc(x.id)+'">Reverse entry</button>')+'</div></article>').join(""):'<p class="fin-empty">No cash entries yet.</p>';
 }
 function obligationRows(){const xs=obligations().slice().reverse();return xs.length?xs.map(x=>'<article class="fin-record"><div><strong>'+esc(x.kind==="Receivable"?"Receivable":"Payable")+' · '+money(x.amount)+'</strong><small>'+esc(x.title)+' · Due: '+esc(x.dueDate||"Not set")+' · '+esc(project(x.projectId)?.name||"General / no project")+'</small><small>'+esc(x.party||"Party not specified")+' · '+esc(x.status)+'</small></div><span class="fin-tag">'+esc(x.status)+'</span></article>').join(""):'<p class="fin-empty">No receivables or payables recorded.</p>';}
 function budgetRows(){
- const xs=budgets(),used=id=>cash().filter(x=>x.direction==="Paid"&&String(x.projectId)===String(id)).reduce((s,x)=>s+n(x.amount),0);
+ const xs=budgets(),used=id=>effectiveCash().filter(x=>x.direction==="Paid"&&String(x.projectId)===String(id)).reduce((s,x)=>s+n(x.amount),0);
  return projects().map(p=>{const b=xs.find(x=>String(x.projectId)===String(p.id)),budget=b?n(b.amount):0,spent=used(p.id),left=budget-spent,percent=budget>0?Math.min(100,Math.max(0,spent/budget*100)):0;
  return '<article class="fin-record fin-budget"><div><strong>'+esc(p.name)+'</strong><small>Budget: '+(b?money(budget):"Not set")+' · Cash paid entries: '+money(spent)+'</small><small>'+(b?(left>=0?"Remaining: "+money(left):"Over budget by "+money(-left)):"Set a budget to monitor spending")+'</small>'+(b?'<div class="fin-track"><i style="width:'+percent+'%"></i></div>':"")+'</div><button class="btn secondary" type="button" data-fin-budget="'+esc(p.id)+'">Set / update</button></article>';
  }).join("")||'<p class="fin-empty">Add a project before setting project budgets.</p>';
