@@ -32,6 +32,15 @@ async function seedEquipmentReceipt(page) {
       id: "inv-eq", supplierId: "sup-eq", orderId: "po-eq", itemId: "eq-1",
       reference: "INV-EQ-001", invoiceDate: "2026-12-02", amount: 50000, currency: "GMD"
     }];
+    c.cashTransactions = [{
+      id: "cash-maint-1", direction: "Paid", amount: 5000, date: "2026-12-07",
+      counterparty: "Banjul Plant Hire", reference: "PAY-EQ-001",
+      category: "Equipment maintenance", projectId: "p1"
+    }];
+    c.supplierInvoiceAllocations = [{
+      id: "inv-alloc-existing", invoiceId: "inv-eq", cashTransactionId: "cash-maint-1",
+      supplierId: "sup-eq", amount: 3000
+    }];
     localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
   });
   await page.reload();
@@ -84,7 +93,7 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await seedEquipmentReceipt(page);
     await page.locator("#asset-receipt").selectOption("grn-eq");
     await page.locator("#asset-count").fill("2");
-    await page.locator("#asset-tags").fill("WB-COST-001\\nWB-COST-002");
+    await page.locator("#asset-tags").fill("WB-COST-001\nWB-COST-002");
     await page.locator("#asset-invoice").selectOption("inv-eq");
     await page.locator("#asset-cost").fill("30000");
     await page.locator("#asset-location").fill("Main equipment yard");
@@ -110,5 +119,34 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await expect(page.locator(".pr-layout").first().locator(".pr-item").filter({ hasText: "WB-COST-001" }).getByText(/Status: Active/)).toBeVisible();
     await expect(page.getByText(/Maintenance completed · WB-COST-001/)).toBeVisible();
   });
+  test("allocates existing cash to asset costs without duplicating or over-allocating payment", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.locator("#asset-receipt").selectOption("grn-eq");
+    await page.locator("#asset-count").fill("2");
+    await page.locator("#asset-tags").fill("WB-FIN-001\nWB-FIN-002");
+    await page.locator("#asset-location").fill("Main equipment yard");
+    await page.locator("#asset-register-form button[type=submit]").click();
+    await expect(page.getByText("WB-FIN-001 · Concrete Mixer")).toBeVisible();
+
+    await page.locator("#asset-finance-asset").selectOption({ label: /WB-FIN-001/ });
+    await page.locator("#asset-finance-type").selectOption("Repair cost");
+    await page.locator("#asset-finance-cash").selectOption("cash-maint-1");
+    await page.locator("#asset-finance-amount").fill("2500");
+    await page.locator("#asset-finance-details").fill("Repair labour and parts");
+    await page.locator("#asset-finance-form button[type=submit]").click();
+    await expect(page.locator("#asset-finance-error")).toContainText("unallocated balance");
+
+    await page.locator("#asset-finance-amount").fill("2000");
+    await page.locator("#asset-finance-form button[type=submit]").click();
+    await expect(page.getByText(/Repair cost · WB-FIN-001 · D2,000.00/)).toBeVisible();
+    const allocations = await page.evaluate(() => {
+      const c = JSON.parse(localStorage.getItem("winnerbuild_demo_v1")).companies[0];
+      return c.equipmentAssetFinancialEvents;
+    });
+    expect(allocations).toHaveLength(1);
+    expect(allocations[0].cashTransactionId).toBe("cash-maint-1");
+    expect(allocations[0].amount).toBe(2000);
+  });
+
 
 });
