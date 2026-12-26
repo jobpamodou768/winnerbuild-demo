@@ -12,3 +12,8 @@ New credit notes are saved as **Pending**. Pending and Rejected notes do not red
 Approval buttons are not protected by authenticated identities, role permissions, separation of duties, or server-side transactions. A user with access to this local prototype can operate the controls. The review state is a workflow demonstration, not a legally reliable approval or accounting control.
 
 Credit notes never create cash receipts, refunds, or payments. They do not automatically classify project expenses or update accounting journals. Do not enter confidential live financial information.
+
+## Replacement delivery inspection
+Every replacement batch records its delivered quantity and an inspection split into accepted and rejected quantities. The accepted and rejected quantities must add up exactly to the delivered quantity. Only accepted quantity creates a positive stock movement. Rejected quantity is retained in the replacement history but remains outstanding against the supplier return, so it can be replaced again. A fully rejected batch creates no stock movement. The original purchase-order received quantity and supplier invoice liability are not increased by replacement deliveries.
+
+This is a user-entered inspection record in the local demo; it is not an independent quality certification or supplier dispute decision. Physical inspection and supporting evidence remain the responsibility of authorised site staff. The prototype does not yet provide a separate reviewer identity, attachment evidence, or server-enforced inspection permissions.
