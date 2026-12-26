@@ -245,7 +245,7 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await page.locator("#asset-event-date").fill("2026-12-12");
     await page.locator("#asset-event-details").fill("Attempted disposal of leased equipment");
     await page.locator("#asset-event-form button[type=submit]").click();
-    await expect(page.locator("#asset-event-error")).toContainText("Only Owned and Active equipment can be rented out or disposed");
+    await expect(page.locator("#asset-event-error")).toContainText("Only Owned equipment can be rented out");
 
     await page.locator("#asset-event-type").selectOption("Return");
     await page.locator("#asset-event-date").fill("2026-12-12");
