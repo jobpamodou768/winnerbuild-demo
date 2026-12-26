@@ -1,0 +1,82 @@
+const { test, expect } = require("@playwright/test");
+
+async function seedEquipmentReceipt(page) {
+  await page.goto("/");
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+    c.suppliers = [{ id: "sup-eq", name: "Banjul Plant Hire", category: "Equipment hire" }];
+    c.inventoryItems = [{ id: "eq-1", name: "Concrete Mixer", kind: "Equipment", unit: "piece", price: 25000, priceDate: "2026-12-01", supplierId: "sup-eq" }];
+    c.purchaseOrders = [{
+      id: "po-eq", number: "PO-EQ-001", supplierId: "sup-eq", itemId: "eq-1",
+      projectId: "p1", quantity: 2, unitPrice: 25000, date: "2026-12-01",
+      status: "Received", received: 2, estimateId: "estimate-eq",
+      estimateLineIndex: 0, technicalSourceId: "tech-eq", technicalSourceRevision: "1",
+      technicalSourceRef: "TECH-EQ-001"
+    }];
+    c.deliveries = [{
+      id: "grn-eq", number: "GRN-EQ-001", orderId: "po-eq", itemId: "eq-1",
+      supplierId: "sup-eq", projectId: "p1", estimateId: "estimate-eq",
+      estimateLineIndex: 0, technicalSourceId: "tech-eq", technicalSourceRevision: "1",
+      technicalSourceRef: "TECH-EQ-001", orderedQuantity: 2, acceptedQuantity: 2,
+      rejectedQuantity: 0, quantity: 2, date: "2026-12-02", condition: "Accepted"
+    }];
+    c.stockMovements = [{
+      id: "move-eq", itemId: "eq-1", quantity: 2, type: "Delivery receipt",
+      date: "2026-12-02", projectId: "p1", orderId: "po-eq", receiptId: "grn-eq",
+      receiptNumber: "GRN-EQ-001", estimateId: "estimate-eq", estimateLineIndex: 0,
+      technicalSourceId: "tech-eq", technicalSourceRevision: "1",
+      technicalSourceRef: "TECH-EQ-001"
+    }];
+    c.supplierInvoices = [{
+      id: "inv-eq", supplierId: "sup-eq", orderId: "po-eq", itemId: "eq-1",
+      reference: "INV-EQ-001", invoiceDate: "2026-12-02", amount: 50000, currency: "GMD"
+    }];
+    localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /Procurement/ }).click();
+  await page.locator('[data-pr-tab="asset-register"]').click();
+  await expect(page.getByRole("heading", { name: "Register received equipment" })).toBeVisible();
+}
+
+test.describe("WinnerBuild individual equipment asset lifecycle", () => {
+  test("registers separate units from an accepted equipment receipt and records a transfer", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.locator("#asset-receipt").selectOption("grn-eq");
+    await page.locator("#asset-count").fill("2");
+    await page.locator("#asset-tags").fill("WB-MIX-001\nWB-MIX-002");
+    await page.locator("#asset-serials").fill("SERIAL-001\n");
+    await page.locator("#asset-invoice").selectOption("inv-eq");
+    await page.locator("#asset-cost").fill("25000");
+    await page.locator("#asset-location").fill("Main equipment yard");
+    await page.locator("#asset-custodian").fill("Storekeeper");
+    await page.locator("#asset-register-form button[type=submit]").click();
+    await expect(page.getByText("WB-MIX-001 · Concrete Mixer")).toBeVisible();
+    await expect(page.getByText("WB-MIX-002 · Concrete Mixer")).toBeVisible();
+
+    await page.locator("#asset-event-target").selectOption({ label: /WB-MIX-001/ });
+    await page.locator("#asset-event-type").selectOption("Transfer");
+    await page.locator("#asset-event-date").fill("2026-12-04");
+    await page.locator("#asset-event-details").fill("Issued to active project team");
+    await page.locator("#asset-event-to").fill("Site A / Lamin");
+    await page.locator("#asset-event-form button[type=submit]").click();
+    await expect(page.getByText(/Location: Site A \/ Lamin · Custodian: Site A \/ Lamin/)).toBeVisible();
+    await expect(page.getByText(/Transfer · WB-MIX-001/)).toBeVisible();
+  });
+
+  test("rejects duplicate asset tags and registration above accepted receipt quantity", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.locator("#asset-receipt").selectOption("grn-eq");
+    await page.locator("#asset-count").fill("2");
+    await page.locator("#asset-tags").fill("WB-DUP\nWB-DUP");
+    await page.locator("#asset-location").fill("Main yard");
+    await page.locator("#asset-register-form button[type=submit]").click();
+    await expect(page.locator("#asset-register-error")).toContainText("unique asset tag");
+
+    await page.locator("#asset-tags").fill("WB-001\nWB-002\nWB-003");
+    await page.locator("#asset-count").fill("3");
+    await page.locator("#asset-register-form button[type=submit]").click();
+    await expect(page.locator("#asset-register-error")).toContainText("unique asset tag");
+  });
+});
