@@ -18,7 +18,7 @@ const acceptedForOrder=o=>{
  let value=0,acceptedTotal=0;
  for(const r of rows){
   const accepted=Number(r.acceptedQuantity??r.quantity??0),rejected=Number(r.rejectedQuantity??r.rejected??0);
-  if(!r.id||ids.has(r.id)||receipts().filter(x=>x.id===r.id).length!==1||!r.number||numbers.has(r.number)||receipts().filter(x=>x.number===r.number).length!==1||r.itemId!==o.itemId||r.supplierId!==o.supplierId||String(r.projectId||"")!==String(o.projectId||"")||!validDate(r.date)||!Number.isFinite(accepted)||accepted<0||!Number.isFinite(rejected)||rejected<0||accepted+rejected<=0||Math.abs(accepted-Number(r.quantity??accepted))>0.000001||!["Accepted","Rejected"].includes(r.condition)||r.condition==="Accepted"&&(!(accepted>0)||rejected!==0)||r.condition==="Rejected"&&(accepted!==0||!(rejected>0)))return NaN;
+  if(!r.id||ids.has(r.id)||receipts().filter(x=>x.id===r.id).length!==1||!r.number||numbers.has(r.number)||receipts().filter(x=>x.number===r.number).length!==1||r.itemId!==o.itemId||r.supplierId!==o.supplierId||String(r.projectId||"")!==String(o.projectId||"")||!validDate(r.date)||!Number.isFinite(accepted)||accepted<0||!Number.isFinite(rejected)||rejected<0||accepted+rejected<=0||Math.abs(accepted-Number(r.quantity??accepted))>0.000001||r.condition!==(accepted>0&&rejected>0?"Partially accepted":accepted>0?"Accepted":"Rejected"))return NaN;
   ids.add(r.id);numbers.add(r.number);acceptedTotal+=accepted;
   value+=Math.round(accepted*Number(o.unitPrice)*100);
  }
