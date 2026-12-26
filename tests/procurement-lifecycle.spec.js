@@ -460,5 +460,34 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await page.locator('[data-pr-tab="inventory"]').click();
     await expect(page.locator(".pr-item").filter({ hasText: "Cement" })).toContainText("NaN bag");
   });
+  test("blocks stock totals when purchase-order accepted totals do not reconcile to receipts", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.suppliers = [{ id: "sup-po-integrity", name: "Integrity Supplies", category: "Building materials" }];
+      c.inventoryItems = [{ id: "item-po-integrity", name: "Cement", kind: "Material", unit: "bag" }];
+      c.purchaseOrders = [{
+        id: "po-integrity", number: "PO-INTEGRITY-001", supplierId: "sup-po-integrity",
+        itemId: "item-po-integrity", quantity: 10, unitPrice: 500, date: "2026-12-01",
+        status: "Partially received", received: 4
+      }];
+      c.deliveries = [{
+        id: "grn-integrity", number: "GRN-INTEGRITY-001", orderId: "po-integrity",
+        itemId: "item-po-integrity", supplierId: "sup-po-integrity", acceptedQuantity: 3,
+        rejectedQuantity: 1, quantity: 3, date: "2026-12-02", condition: "Partially accepted"
+      }];
+      c.stockMovements = [{
+        id: "movement-integrity", type: "Delivery receipt", itemId: "item-po-integrity",
+        quantity: 3, date: "2026-12-02", orderId: "po-integrity", receiptId: "grn-integrity",
+        receiptNumber: "GRN-INTEGRITY-001"
+      }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.locator('[data-pr-tab="inventory"]').click();
+    await expect(page.locator(".pr-item").filter({ hasText: "Cement" })).toContainText("NaN bag");
+  });
+
 
 });
