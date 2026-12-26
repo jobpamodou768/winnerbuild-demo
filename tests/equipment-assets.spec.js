@@ -100,14 +100,14 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await page.locator("#asset-event-date").fill("2026-12-05");
     await page.locator("#asset-event-details").fill("Routine service started");
     await page.locator("#asset-event-form button[type=submit]").click();
-    await expect(page.getByText(/Status: Under maintenance/).first()).toBeVisible();
+    await expect(page.locator(".pr-layout").first().locator(".pr-item").filter({ hasText: "WB-COST-001" }).getByText(/Status: Under maintenance/)).toBeVisible();
 
     await page.locator("#asset-event-target").selectOption({ label: /WB-COST-001/ });
     await page.locator("#asset-event-type").selectOption("Maintenance completed");
     await page.locator("#asset-event-date").fill("2026-12-06");
     await page.locator("#asset-event-details").fill("Routine service completed and checked");
     await page.locator("#asset-event-form button[type=submit]").click();
-    await expect(page.getByText(/Status: Active/).first()).toBeVisible();
+    await expect(page.locator(".pr-layout").first().locator(".pr-item").filter({ hasText: "WB-COST-001" }).getByText(/Status: Active/)).toBeVisible();
     await expect(page.getByText(/Maintenance completed · WB-COST-001/)).toBeVisible();
   });
 
