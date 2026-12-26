@@ -296,5 +296,24 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await expect(page.locator(".pr-layout").first().locator(".pr-item").filter({ hasText: "WB-STATE-001" }).getByText(/Status: Active/)).toBeVisible();
   });
 
+  test("fails closed when saved asset units exceed accepted equipment receipt quantity", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.equipmentAssets = [1, 2, 3].map(n => ({
+        id: "tampered-asset-" + n, tag: "WB-TAMPER-" + n, itemId: "eq-1",
+        orderId: "po-eq", receiptId: "grn-eq", ownership: "Owned", condition: "Good",
+        location: "Main yard", status: "Active", registeredDate: "2026-12-03"
+      }));
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="asset-register"]').click();
+    await expect(page.locator(".inv-warning")).toContainText("Registered equipment units exceed the accepted quantity");
+    await expect(page.locator("#asset-register-form button[type=submit]")).toBeDisabled();
+  });
+
 
 });
