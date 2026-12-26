@@ -1,6 +1,6 @@
 # Equipment-to-Finance Linkage — Control Specification
 
-Status: design and acceptance criteria only. This document does not claim that the workflow is implemented.
+Status: partially implemented in the local demonstration. Supplier invoice capture and cash-payment allocation now exist for purchase orders with accepted delivery receipts. The broader asset-finance workflow remains a specification and is not implemented.
 
 ## 1. Purpose
 
@@ -75,4 +75,4 @@ Use stable IDs for every relationship:
 
 ## 7. Current limitation
 
-The current prototype has purchase orders, accepted delivery receipts, equipment stock and allocations, a separate Finance cash ledger, and finance obligations. It does not yet have a supplier invoice register, payment-to-invoice allocation, a financial asset acquisition ledger, depreciation, or maintenance/rental cost linkage. Those gaps remain open until implemented and tested.
+The current prototype has purchase orders, accepted delivery receipts, equipment stock and allocations, a separate Finance cash ledger, finance obligations, a supplier invoice register, and explicit allocations from existing Paid cash entries to invoices. Invoice capture is currently limited to orders with valid accepted delivery receipts; the existing receipt workflow is material-focused, so equipment acquisition invoices are not yet covered. The invoice register is separate from the existing obligations summary to avoid silently double-counting payables. The prototype still lacks supplier invoice document verification, invoice approval, a financial asset acquisition ledger, depreciation, maintenance/rental cost linkage, server-side authorization and durable audit controls. These gaps remain open until implemented and tested.
