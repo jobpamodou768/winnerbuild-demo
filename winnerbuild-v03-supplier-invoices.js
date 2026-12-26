@@ -33,6 +33,7 @@ const invoicePaid=i=>allocations().filter(a=>a.invoiceId===i.id&&allocationActiv
 const creditApproved=n=>!n.approvalStatus||n.approvalStatus==="Approved";
 const invoiceCredited=i=>creditNotes().filter(n=>n.invoiceId===i.id&&creditApproved(n)).reduce((sum,n)=>sum+cents(n.amount),0);
 const invoiceBalance=i=>Math.max(0,cents(i.amount)-invoicePaid(i)-invoiceCredited(i));
+const assetCostAllocated=id=>equipmentAssets().filter(a=>a.invoiceId===id&&a.acquisitionCost!==null&&a.acquisitionCost!==undefined&&Number.isFinite(Number(a.acquisitionCost))).reduce((sum,a)=>sum+cents(a.acquisitionCost),0);
 const assetCashDirections={"Maintenance cost":"Paid","Repair cost":"Paid","Rental expense":"Paid","Operating cost":"Paid","Rental income":"Received","Disposal proceeds":"Received"};
 const validAssetCashEvent=e=>{const a=equipmentAssets().find(x=>x.id===e.assetId),c=cashEntry(e.cashTransactionId),direction=assetCashDirections[e.type];return !!(a&&c&&direction&&c.direction===direction&&(cashState(c)==="active"||cashState(c)==="reversed")&&e.date===c.date&&Number.isInteger(cents(e.amount))&&cents(e.amount)>0&&cents(e.amount)<=cents(c.amount)&&String(e.details||"").trim()&&!(e.type==="Rental income"&&a.ownership!=="Owned")&&!(e.type==="Rental expense"&&a.ownership==="Owned")&&!(e.type==="Disposal proceeds"&&a.ownership!=="Owned"));};
 const assetCashActive=e=>{const c=cashEntry(e.cashTransactionId);return validAssetCashEvent(e)&&cashState(c)==="active";};
@@ -55,7 +56,7 @@ function validHistory(){
   if(!a.id||allocIds.has(a.id)||!i||!c||c.direction!=="Paid"||c.reversalOf||!["active","reversed"].includes(cashState(c))||!validDate(c.date)||!Number.isInteger(cents(a.amount))||cents(a.amount)<=0||cents(a.amount)>cents(c.amount)||a.supplierId!==i.supplierId||c.counterparty&&String(c.counterparty).trim().toLowerCase()!==String(supplier(i.supplierId)?.name||"").trim().toLowerCase())return "An existing payment allocation has an invalid invoice, cash entry, supplier, amount or duplicate ID.";
   allocIds.add(a.id);
  }
- for(const i of invoices())if(invoicePaid(i)+invoiceCredited(i)>cents(i.amount)||invoices().filter(x=>x.orderId===i.orderId).reduce((n,x)=>n+cents(x.amount),0)>acceptedForOrder(order(i.orderId)))return "Invoice allocations or invoiced totals exceed the recorded invoice or accepted-delivery value.";
+ for(const a of equipmentAssets())if(a.invoiceId){const linked=invoices().filter(i=>i.id===a.invoiceId);if(linked.length!==1||linked[0].orderId!==a.orderId||a.ownership!=="Owned"||a.acquisitionCost===null||a.acquisitionCost===undefined||!Number.isFinite(Number(a.acquisitionCost))||Number(a.acquisitionCost)<0)return "An equipment acquisition-cost reference has an invalid invoice, purchase order, ownership or amount. Reconcile the asset register before continuing.";}\n for(const i of invoices())if(invoiceCostAllocated(i.id)>cents(i.amount)||invoicePaid(i)+invoiceCredited(i)>cents(i.amount)||invoices().filter(x=>x.orderId===i.orderId).reduce((n,x)=>n+cents(x.amount),0)>acceptedForOrder(order(i.orderId)))return "Invoice allocations, asset acquisition-cost references or invoiced totals exceed the recorded invoice or accepted-delivery value.";
  for(const c of cash())if(paymentAllocated(c)>cents(c.amount))return "A cash payment has allocations above its recorded amount.";
  return "";
 }
