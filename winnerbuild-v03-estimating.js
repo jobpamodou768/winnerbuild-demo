@@ -21,7 +21,7 @@
     const discount=Math.min(subtotal+contingency,Math.max(0,n(e.discount)));
     return {subtotal,contingency,discount,total:Math.max(0,subtotal+contingency-discount)};
   };
-  const get = id => list().find(x=>String(x.id)===String(id));
+  const get = id => { const matches=list().filter(x=>String(x.id)===String(id)); return matches.length===1?matches[0]:null; };
   function linkedEstimateReferences(id) {
     const seen=new WeakSet(),references=[];
     function scan(value,path){
