@@ -36,15 +36,15 @@ function validAssetData(){
  const financeIds=new Set();
  for(const x of financialEvents()){
   const a=assets().find(y=>y.id===x.assetId),cash=cashTransaction(x.cashTransactionId),direction=financeDirections[x.type];
-  if(!x.id||financeIds.has(x.id)||financialEvents().filter(y=>y.id===x.id).length!==1||!a||!cash||!direction||cash.direction!==direction||cashState(cash)==="invalid"||x.date!==cash.date||!window.WBFinanceIntegrity.validCentsAmount(x.amount)||cents(x.amount)>cents(cash.amount)||!String(x.details||"").trim()||x.type==="Rental income"&&a.ownership!=="Owned"||x.type==="Rental expense"&&a.ownership==="Owned"||x.type==="Disposal proceeds"&&a.ownership!=="Owned")return "An equipment financial record has an invalid asset, ownership, cash transaction, direction, date, amount or details.";
+  if(!x.id||financeIds.has(x.id)||financialEvents().filter(y=>y.id===x.id).length!==1||!a||!cash||!direction||cash.direction!==direction||cashState(cash)==="invalid"||x.date!==cash.date||!validDate(x.date)||x.date<a.registeredDate||!window.WBFinanceIntegrity.validCentsAmount(x.amount)||cents(x.amount)>cents(cash.amount)||!String(x.details||"").trim()||x.type==="Rental income"&&a.ownership!=="Owned"||x.type==="Rental expense"&&a.ownership==="Owned"||x.type==="Disposal proceeds"&&a.ownership!=="Owned")return "An equipment financial record has an invalid asset, ownership, cash transaction, direction, date, amount or details.";
   financeIds.add(x.id);
  }
  for(const cash of cashTransactions())if(cashCommitted(cash.id)>cents(cash.amount))return "An existing cash transaction is over-allocated across supplier invoices and equipment costs. Reconcile it before continuing.";
- const eventIds=new Set();
+ const eventIds=new Set(),lastEventDate=new Map();
  for(const e of events()){
-  const a=assets().find(x=>x.id===e.assetId);
-  if(!e.id||eventIds.has(e.id)||!a||!validDate(e.date)||!["Transfer","Maintenance","Repair","Maintenance completed","Repair completed","Return","Rental","Disposal","Condition update"].includes(e.type)||!String(e.details||"").trim())return "An existing asset event has a missing asset, duplicate ID, invalid date, event type or details.";
-  eventIds.add(e.id);
+  const a=assets().find(x=>x.id===e.assetId),prior=lastEventDate.get(e.assetId)||a?.registeredDate;
+  if(!e.id||eventIds.has(e.id)||!a||!validDate(e.date)||e.date<a.registeredDate||prior&&e.date<prior||!["Transfer","Maintenance","Repair","Maintenance completed","Repair completed","Return","Rental","Disposal","Condition update"].includes(e.type)||!String(e.details||"").trim())return "An existing asset event has a missing asset, duplicate ID, date before registration or earlier event, invalid event type or details.";
+  eventIds.add(e.id);lastEventDate.set(e.assetId,e.date);
  }
  return "";
 }
@@ -135,7 +135,7 @@ panel.addEventListener("submit",e=>{
  if(f.id==="asset-event-form"){
   e.preventDefault();const error=$("asset-event-error"),issue=validAssetData();if(issue){error.textContent=issue;return;}
   const a=assets().find(x=>x.id===$("asset-event-target").value),type=$("asset-event-type").value,date=$("asset-event-date").value,details=$("asset-event-details").value.trim(),toLocation=$("asset-event-location").value.trim(),toCustodian=$("asset-event-custodian").value.trim(),condition=$("asset-event-condition").value;
-  if(!a||["Disposed","Returned"].includes(a.status)||!validDate(date)||!["Transfer","Maintenance","Repair","Maintenance completed","Repair completed","Return","Rental","Disposal","Condition update"].includes(type)||!details){error.textContent="Choose an asset that is still under this workspace control, a valid event type and date, and enter details.";return;}
+  const priorEvents=events().filter(x=>x.assetId===a?.id),lastEventDate=priorEvents.length?priorEvents[priorEvents.length-1].date:a?.registeredDate;if(!a||["Disposed","Returned"].includes(a.status)||!validDate(date)||date<a.registeredDate||lastEventDate&&date<lastEventDate||!["Transfer","Maintenance","Repair","Maintenance completed","Repair completed","Return","Rental","Disposal","Condition update"].includes(type)||!details){error.textContent="Choose an asset still under this workspace control, enter a valid event date on or after registration and the previous asset event, select a valid event type, and enter details.";return;}
   const transitionAllowed=(type==="Transfer"||type==="Maintenance"||type==="Repair")?a.status==="Active":(type==="Maintenance completed"||type==="Repair completed")?a.status==="Under maintenance":type==="Rental"?a.ownership==="Owned"&&a.status==="Active":type==="Return"?(a.ownership==="Owned"?a.status==="Rented out":["Active","Under maintenance"].includes(a.status)):type==="Disposal"?a.ownership==="Owned"&&["Active","Under maintenance"].includes(a.status):type==="Condition update";
   if(!transitionAllowed){error.textContent="That event is not allowed for this asset. Only Owned equipment can be rented out; disposal is limited to Owned assets that are Active or Under maintenance; rental returns require a Rented out asset; Leased and Client-owned equipment must be returned to their owner; maintenance completion requires an asset Under maintenance.";return;}
   const from=[a.location,a.custodian].filter(Boolean).join(" / ");
