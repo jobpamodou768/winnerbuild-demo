@@ -18,6 +18,9 @@ const validDate=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new D
 const days=(a,b)=>Math.max(0,Math.round((new Date(b+"T00:00:00Z")-new Date(a+"T00:00:00Z"))/86400000));
 const projectName=id=>(projects().find(p=>String(p.id)===String(id))||{}).name||"Project unavailable";
 const milestoneName=id=>(milestones().find(m=>String(m.id)===String(id))||{}).title||"No milestone linked";
+const uniqueId=(rows,id)=>!!id&&rows.filter(x=>x&&String(x.id)===String(id)).length===1;
+const uniqueProject=id=>uniqueId(projects(),id);
+const validMilestone=(id,projectId)=>uniqueId(milestones(),id)&&milestones().filter(m=>String(m.id)===String(id)&&String(m.projectId)===String(projectId)).length===1;
 const options=(items,selected,label)=>'<option value="">'+label+'</option>'+items.map(x=>'<option value="'+esc(x.id)+'" '+(String(x.id)===String(selected)?"selected":"")+'>'+esc(x.title||x.name)+'</option>').join("");
 const pOptions=()=>options(projects().map(p=>({id:p.id,name:p.name})),"","Choose project");
 const mOptions=projectId=>options(milestones().filter(m=>!projectId||String(m.projectId)===String(projectId)).map(m=>({id:m.id,title:m.title})),"","Optional milestone");
@@ -80,8 +83,8 @@ panel.addEventListener("submit",e=>{
 const f=e.target;if(!f.id.startsWith("dc-"))return;e.preventDefault();
 const val=id=>$(id)?.value.trim()||"",projectId=val("dc-project"),milestoneId=val("dc-milestone");
 const error=$("dc-error"),fail=msg=>{if(error)error.textContent=msg;};
-if(!projects().some(p=>String(p.id)===String(projectId))){fail("Choose a valid project.");return;}
-if(milestoneId&&!milestones().some(m=>String(m.id)===String(milestoneId)&&String(m.projectId)===String(projectId))){fail("The selected milestone must belong to the selected project.");return;}
+if(!uniqueProject(projectId)){fail("Choose one uniquely identified project. Missing or duplicate project IDs must be reconciled first.");return;}
+if(milestoneId&&!validMilestone(milestoneId,projectId)){fail("The selected milestone must exist exactly once and belong to the selected project. Missing, duplicate or cross-project milestone references are blocked.");return;}
 if(f.id==="dc-risk"){
 const title=val("dc-title"),likelihood=Number(val("dc-likelihood")),impact=Number(val("dc-impact")),reviewDate=val("dc-review");
 if(!title||likelihood<1||likelihood>5||impact<1||impact>5||(reviewDate&&!validDate(reviewDate))){fail("Enter a title, valid risk scores and a valid review date.");return;}
@@ -101,7 +104,7 @@ variations().push(item);
 }else if(f.id==="dc-recovery"){
 const title=val("dc-title"),actions=val("dc-actions-text"),targetDate=val("dc-target"),reviewDate=val("dc-review"),delayId=val("dc-delay-id");
 if(!title||!actions||(targetDate&&!validDate(targetDate))||(reviewDate&&!validDate(reviewDate))){fail("Enter a title, recovery actions and valid target/review dates.");return;}
-if(delayId&&!delays().some(d=>d.id===delayId&&String(d.projectId)===String(projectId))){fail("The selected delay must belong to this project.");return;}
+if(delayId&&(!uniqueId(delays(),delayId)||delays().filter(x=>String(x.id)===String(delayId)&&String(x.projectId)===String(projectId)).length!==1)){fail("The selected delay must exist exactly once and belong to this project.");return;}
 recoveries().push({id:uid("recovery"),projectId,milestoneId,delayId,title,actions,resources:val("dc-resources"),targetDate,owner:val("dc-owner"),reviewDate,status:"Proposed",created:new Date().toISOString()});
 }
 save();render();
