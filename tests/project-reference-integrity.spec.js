@@ -996,3 +996,78 @@ test("blocks technical quantity creation when existing technical record IDs are 
   });
 
 });
+
+test("writes a project closeout evidence record after a clean completion", async ({ page }) => {
+  await seedWorkspace(page, {
+    projects: [{ id: "p-evidence", name: "Evidence bungalow", client: "Demo client", location: "The Gambia", value: 250000, status: "Active" }],
+    projectCloseouts: [],
+    projectMilestones: [{ id: "mile-evidence", projectId: "p-evidence", title: "Practical completion", updates: [{ id: "update-evidence", date: "2026-12-20", percent: 100 }] }]
+  });
+  await page.getByRole("button", { name: /Projects/ }).click();
+  await page.locator('[data-project-action="edit"][data-project-id="p-evidence"]').click();
+  await page.locator("#pStatus").selectOption("Completed");
+  await page.locator("#projectForm button[type=submit]").click();
+  const result = await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany);
+    return { status: c.projects[0].status, closeouts: c.projectCloseouts };
+  });
+  expect(result.status).toBe("Completed");
+  expect(result.closeouts).toHaveLength(1);
+  expect(result.closeouts[0]).toMatchObject({
+    projectId: "p-evidence", decision: "Completed", outstandingIssues: 0,
+    evidence: { project: { name: "Evidence bungalow" } }
+  });
+  expect(result.closeouts[0].evidence.registers.projectMilestones[0].id).toBe("mile-evidence");
+  expect(result.closeouts[0].recordedAt).toBeTruthy();
+});
+
+test("preserves earlier closeout evidence when a project is reopened and completed again", async ({ page }) => {
+  await seedWorkspace(page, {
+    projects: [{ id: "p-repeat-closeout", name: "Repeat closeout project", status: "Active" }],
+    projectCloseouts: [{
+      id: "closeout-historical-1", projectId: "p-repeat-closeout", decision: "Completed",
+      recordedAt: "2026-12-01T10:00:00.000Z", outstandingIssues: 0,
+      evidence: { projectId: "p-repeat-closeout", project: { name: "Repeat closeout project" }, registers: {} }
+    }]
+  });
+  await page.getByRole("button", { name: /Projects/ }).click();
+  await page.locator('[data-project-action="edit"][data-project-id="p-repeat-closeout"]').click();
+  await page.locator("#pStatus").selectOption("On hold");
+  await page.locator("#projectForm button[type=submit]').click();
+  await page.locator('[data-project-action="edit"][data-project-id="p-repeat-closeout"]').click();
+  await page.locator("#pStatus").selectOption("Completed");
+  await page.locator("#projectForm button[type=submit]").click();
+  const records = await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany);
+    return c.projectCloseouts;
+  });
+  expect(records).toHaveLength(2);
+  expect(records[0].id).toBe("closeout-historical-1");
+  expect(records[0].recordedAt).toBe("2026-12-01T10:00:00.000Z");
+  expect(records[1].projectId).toBe("p-repeat-closeout");
+});
+
+test("blocks project completion when the closeout evidence register has duplicate IDs", async ({ page }) => {
+  await seedWorkspace(page, {
+    projects: [{ id: "p-bad-evidence", name: "Evidence register project", status: "Active" }],
+    projectCloseouts: [
+      { id: "duplicate-closeout", projectId: "p-bad-evidence", decision: "Completed" },
+      { id: "duplicate-closeout", projectId: "p-bad-evidence", decision: "Completed" }
+    ]
+  });
+  await page.getByRole("button", { name: /Projects/ }).click();
+  await page.locator('[data-project-action="edit"][data-project-id="p-bad-evidence"]').click();
+  await page.locator("#pStatus").selectOption("Completed");
+  let message = "";
+  page.once("dialog", async dialog => { message = dialog.message(); await dialog.accept(); });
+  await page.locator("#projectForm button[type=submit]").click();
+  expect(message).toContain("missing or duplicate IDs");
+  const result = await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany);
+    return { status: c.projects[0].status, closeouts: c.projectCloseouts.length };
+  });
+  expect(result).toEqual({ status: "Active", closeouts: 2 });
+});
