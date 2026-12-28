@@ -1282,6 +1282,26 @@ test("reports malformed and duplicate closeout records separately from valid dec
     expect(after).toBe(before);
   });
 
+  test("Reports withholds invoice totals when one cash payment is over-allocated across invoices", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "invoice-overalloc-p1", name: "Invoice over-allocation project", status: "Active" }],
+      suppliers: [{ id: "invoice-overalloc-s1", name: "Cement supplier" }],
+      supplierInvoices: [
+        { id: "invoice-overalloc-a", supplierId: "invoice-overalloc-s1", reference: "INV-OVER-A", invoiceDate: "2026-12-03", amount: 1000 },
+        { id: "invoice-overalloc-b", supplierId: "invoice-overalloc-s1", reference: "INV-OVER-B", invoiceDate: "2026-12-03", amount: 1000 }
+      ],
+      cashTransactions: [{ id: "invoice-overalloc-cash", direction: "Paid", amount: 1000, date: "2026-12-04", counterparty: "Cement supplier" }],
+      supplierInvoiceAllocations: [
+        { id: "invoice-overalloc-alloc-a", invoiceId: "invoice-overalloc-a", cashTransactionId: "invoice-overalloc-cash", supplierId: "invoice-overalloc-s1", amount: 700 },
+        { id: "invoice-overalloc-alloc-b", invoiceId: "invoice-overalloc-b", cashTransactionId: "invoice-overalloc-cash", supplierId: "invoice-overalloc-s1", amount: 700 }
+      ]
+    });
+    await page.getByRole("button", { name: /Reports/ }).click();
+    await expect(page.locator("#panel-reports")).toContainText("Supplier invoice settlement");
+    await expect(page.locator("#panel-reports")).toContainText("Withheld");
+    await expect(page.locator("#panel-reports")).toContainText("allocations exceed cash transaction");
+  });
+
   test("malformed supplier invoice allocation register is preserved and blocks invoice processing", async ({ page }) => {
     await seedWorkspace(page, {
       projects: [{ id: "invoice-register-p1", name: "Invoice register project" }],
