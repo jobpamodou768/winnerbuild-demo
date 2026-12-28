@@ -603,4 +603,22 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     await expect(page.locator(".inv-warning")).toContainText("invalid supplier, order, date, reference, amount or accepted-delivery link");
   });
 
+
+  test("fails closed when a historical supplier invoice is attributed to a different project than its purchase order", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierInvoices = [{
+        id: "inv-wrong-project", reference: "INV-WRONG-PROJECT", supplierId: "sup-1",
+        orderId: "po-1", itemId: "item-1", projectId: "different-project",
+        invoiceDate: "2026-12-02", amount: 1000, currency: "GMD"
+      }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.locator(".inv-warning")).toContainText("invalid supplier, order, date, reference, amount or accepted-delivery link");
+  });
+
 });
