@@ -413,4 +413,27 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await expect(page.locator(".inv-warning")).toContainText("existing asset record has an invalid ID");
   });
 
+
+  test("rejects an asset invoice linked to the correct order but the wrong supplier or item", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierInvoices[0].itemId = "different-item";
+      c.equipmentAssets = [{
+        id: "asset-invoice-chain", tag: "WB-INVOICE-CHAIN-001",
+        itemId: "eq-1", orderId: "po-eq", receiptId: "grn-eq",
+        registeredDate: "2026-12-03", ownership: "Owned", condition: "Good",
+        status: "Active", location: "Main yard", invoiceId: "inv-eq",
+        acquisitionCost: 25000
+      }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="asset-register"]').click();
+    await expect(page.locator(".inv-warning")).toContainText("invoice-linked acquisition cost");
+    await expect(page.locator("#asset-register-form button[type=submit]")).toBeDisabled();
+  });
+
 });
