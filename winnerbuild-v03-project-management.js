@@ -128,6 +128,8 @@
     const obligations=linked("financeObligations");unique("Finance obligations",obligations);obligations.filter(x=>x.status==="Open").forEach(x=>issues.push("Open finance obligation remains: "+(x.title||x.id)+" ("+x.kind+")."));
     const invoices=linked("supplierInvoices");unique("Supplier invoices",invoices);
     const invoiceAllocations=rows("supplierInvoiceAllocations"),credits=rows("supplierCreditNotes"),cash=rows("cashTransactions");unique("Supplier invoice allocations",invoiceAllocations);unique("Supplier credit notes",credits);unique("Cash transactions",cash);
+    const invoiceSettlement=window.WBFinanceIntegrity?window.WBFinanceIntegrity.validateSupplierInvoiceSettlement(invoices,invoiceAllocations,credits,cash):{ok:false,issues:["Shared supplier invoice settlement validator is unavailable."],rows:[]};
+    if(!invoiceSettlement.ok)invoiceSettlement.issues.forEach(issue=>issues.push("Supplier invoice settlement: "+issue));
     const returns=linked("supplierReturns");unique("Supplier returns",returns);
     const replacements=rows("supplierReplacements");unique("Supplier replacements",replacements);
     returns.forEach(r=>{
@@ -139,16 +141,7 @@
       const value=Math.round(qty*price*100),resolved=Math.round(accepted*price*100)+credited;
       if(!Number.isFinite(accepted)||!Number.isFinite(credited)||resolved+1<value)issues.push("Supplier return remains unresolved: "+(r.number||r.id)+" (replacement or approved credit still outstanding).");
     });
-    invoices.forEach(inv=>{
-      if(credits.some(x=>x&&x.invoiceId===inv.id&&x.approvalStatus==="Pending"))issues.push("Supplier invoice "+(inv.reference||inv.id)+" has a pending supplier credit note.");
-      const invPayments=invoiceAllocations.filter(a=>a&&a.invoiceId===inv.id);
-      let paid=0,invalidPayment=false;
-      invPayments.forEach(a=>{const tx=cash.filter(x=>x&&x.id===a.cashTransactionId);if(tx.length!==1||tx[0].direction!=="Paid"||tx[0].reversalOf||tx[0].reversedBy||!Number.isFinite(Number(a.amount))||Number(a.amount)<=0){invalidPayment=true;return;}paid+=Math.round(Number(a.amount)*100);});
-      const approvedCredits=credits.filter(x=>x&&x.invoiceId===inv.id&&(!x.approvalStatus||x.approvalStatus==="Approved")).reduce((n,x)=>n+Math.round(Number(x.amount||0)*100),0);
-      const total=Math.round(Number(inv.amount)*100);
-      if(invalidPayment||!Number.isFinite(total)||total<=0||!Number.isFinite(approvedCredits)||paid+approvedCredits>total){issues.push("Supplier invoice "+(inv.reference||inv.id)+" has invalid or unreconciled payment/credit links.");return;}
-      if(total-paid-approvedCredits>0)issues.push("Supplier invoice remains unpaid: "+(inv.reference||inv.id)+" (balance "+((total-paid-approvedCredits)/100).toFixed(2)+" GMD).");
-    });
+    if(invoiceSettlement.ok)invoiceSettlement.rows.forEach(row=>{if(row.balanceCents>0)issues.push("Supplier invoice remains unpaid: "+(row.reference||row.invoiceId)+" (balance "+(row.balanceCents/100).toFixed(2)+" GMD).");});
     const projectOrders=linked("purchaseOrders");
     projectOrders.filter(o=>o.status==="Received"||o.status==="Closed").forEach(o=>{
       const orderDeliveries=rows("deliveries").filter(d=>d&&d.orderId===o.id);
