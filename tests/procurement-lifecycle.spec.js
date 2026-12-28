@@ -46,6 +46,24 @@ async function seedPartialOrder(page) {
 }
 
 test.describe("WinnerBuild purchase-order lifecycle", () => {
+  test("blocks a goods receipt dated before its purchase order", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.locator('[data-pr-tab="receipts"]').click();
+    await page.locator("#pr-r-order").selectOption("po-partial");
+    await page.locator("#pr-r-quantity").fill("1");
+    await page.locator("#pr-r-rejected").fill("0");
+    await page.locator("#pr-r-date").fill("2026-11-30");
+    await page.locator("#pr-receipt-form button[type=submit]").click();
+    await expect(page.locator("#pr-error")).toContainText("cannot precede the purchase order date");
+    const receipts = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.deliveries.length;
+    });
+    expect(receipts).toBe(1);
+  });
+
+
   test("closes only the unreceived balance while retaining accepted goods and invoice eligibility", async ({ page }) => {
     await seedPartialOrder(page);
     page.on("dialog", dialog => dialog.accept("Supplier confirmed the remaining quantity will not be delivered."));
