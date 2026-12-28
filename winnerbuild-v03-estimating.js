@@ -83,7 +83,31 @@
     if(a==="cancel"){document.getElementById("wbEstimateEditor").innerHTML="";}
     if(a==="view"){const e=get(id);if(e)detail(e);}
     if(a==="edit"){const e=get(id);if(e)editor(JSON.parse(JSON.stringify(e)));}
-    if(a==="delete"){const e=get(id);if(e&&confirm("Delete estimate '"+e.title+"'?")){const i=list().findIndex(x=>String(x.id)===String(id));if(i>=0)list().splice(i,1);save();render();document.getElementById("wbEstimateDetail").innerHTML="";}}
+    if(a==="delete"){
+      const e=get(id);
+      if(!e)return;
+      const seen=new WeakSet(),references=[];
+      function scan(value,path){
+        if(!value||typeof value!=="object"||seen.has(value))return;
+        seen.add(value);
+        if(Array.isArray(value)){value.forEach((item,index)=>scan(item,path+"["+index+"]"));return;}
+        Object.keys(value).forEach(key=>{
+          if((key==="estimateId"||key==="sourceEstimateId")&&String(value[key])===String(id)){references.push(path);return;}
+          scan(value[key],path?path+"."+key:key);
+        });
+      }
+      Object.keys(company()).forEach(key=>{if(key!=="estimates")scan(company()[key],key);});
+      if(references.length){
+        const modules=[...new Set(references.map(path=>path.split(/[.[]/)[0]))];
+        alert("This estimate is linked to " + references.length + " downstream record reference(s) in: " + modules.join(", ") + ". Keep the estimate and resolve or close those records in their owning modules first. No records were changed.");
+        return;
+      }
+      if(confirm("Delete estimate '"+e.title+"'?")){
+        const i=list().findIndex(x=>String(x.id)===String(id));
+        if(i>=0)list().splice(i,1);
+        save();render();document.getElementById("wbEstimateDetail").innerHTML="";
+      }
+    }
     if(a==="back"){document.getElementById("wbEstimateDetail").innerHTML="";}
     if(a==="print"){const node=document.getElementById("wbEstimatePrint");if(node)window.print();}
   }
