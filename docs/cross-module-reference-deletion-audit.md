@@ -72,6 +72,12 @@ The absence of edit/delete controls protects references by making these master r
 - The existing JSON export is a whole-browser demo backup containing all local company workspaces; it is not a company-scoped export and must not be shared as though it belongs to one tenant. No import workflow exists in this demo.
 - Added two Playwright scenarios for a missing active company and duplicate company IDs. Browser execution remains pending.
 
+### Equipment corruption regression coverage — fifth batch
+
+- Added a regression scenario that seeds an equipment asset with missing item, purchase-order and accepted-receipt references. The Individual Asset Register must show an integrity warning, disable new registration and preserve the orphaned record for reconciliation.
+- Added a scenario for a newly registered asset whose original registration event has disappeared. The register must warn that the registration history is incomplete, disable further registration and preserve both the asset and its remaining event history without auto-repair.
+- These are authored Playwright tests only. They have not been executed in a browser; their runtime behaviour remains unverified.
+
 ### Existing procurement and equipment corruption guards confirmed
 
 - Purchase-order creation already refuses to proceed when an existing order has a missing supplier, inventory item or estimate-line reference, or duplicated order identifiers.
@@ -101,7 +107,7 @@ The absence of edit/delete controls protects references by making these master r
 
 ## Regression coverage added
 
-`tests/project-reference-integrity.spec.js` contains eleven Playwright scenarios:
+`tests/project-reference-integrity.spec.js` contains thirteen Playwright scenarios:
 
 1. Project deletion is blocked when a work-progress record references the project.
 2. Renaming a project updates the displayed project label in contract views through the stable project ID.
@@ -113,7 +119,7 @@ The absence of edit/delete controls protects references by making these master r
 8. Delivery-control records are blocked when a milestone belongs to another project.
 9. Progress updates are blocked when the milestone points to a missing project.
 10. A missing active company ID does not fall back to another company's workspace.
-11. Duplicate company IDs pause workspace access.
+11. Duplicate company IDs pause workspace access.\n12. Equipment asset operations are blocked when accepted-receipt and upstream references are missing.\n13. Equipment asset operations are blocked when a newly registered asset has lost its original registration event.
 
 ## Verification boundary
 
@@ -127,6 +133,6 @@ The absence of edit/delete controls protects references by making these master r
 ## Remaining audit work
 
 - Review every module's edit/update paths for stable IDs and dependent snapshots, especially supplier/item/worker references.
-- Extend regression coverage to missing supplier/item references, receipt/order mismatches, missing equipment history and company-switch/export-import isolation.
+- Add targeted procurement regression coverage for missing supplier/item references and receipt/order mismatches.\n- Design and verify a permission-aware company-scoped export/import workflow before adding import; current JSON export intentionally contains all local demo workspaces.
 - Design and verify a permission-aware company-scoped export/import workflow before adding import; current JSON export intentionally contains all local demo workspaces.
 - Keep destructive actions fail-closed; prefer status transitions or retained history for records with operational or financial dependencies.
