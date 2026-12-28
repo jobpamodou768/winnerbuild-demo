@@ -150,11 +150,14 @@ const demo={activeCompany:'co1',companies:[
 let state;
 try{state=JSON.parse(localStorage.getItem(KEY))||demo}catch(e){state=demo}
 function save(){localStorage.setItem(KEY,JSON.stringify(state))}
-function company(){return state.companies.find(c=>c.id===state.activeCompany)||state.companies[0]}
+function company(){const matches=(Array.isArray(state.companies)?state.companies:[]).filter(c=>c&&String(c.id)===String(state.activeCompany));return matches.length===1?matches[0]:{id:"",name:"Workspace unavailable — reconciliation required",projects:[]}}
 function money(n){return 'D'+Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2})}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function render(){
- const c=company(); document.getElementById('companySelect').innerHTML=state.companies.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(x.name)}</option>`).join('');
+ const companyRows=Array.isArray(state.companies)?state.companies:[],c=company(),companyIds=companyRows.map(x=>String(x&&x.id||""));
+ const workspaceValid=!!c.id&&companyIds.filter(id=>id===String(c.id)).length===1&&companyIds.every(Boolean)&&new Set(companyIds).size===companyIds.length;
+ document.getElementById('companySelect').innerHTML=companyRows.map(x=>`<option value="${esc(x.id)}" ${x.id===c.id?'selected':''}>${esc(x.name)}</option>`).join('');
+ if(!workspaceValid){document.getElementById("metrics").innerHTML='<div class="card" role="alert"><strong>Workspace access paused</strong><p class="muted">The active company workspace is missing or its identifier is duplicated. No other company workspace will be selected automatically. Preserve this browser data and reconcile the company register before continuing.</p></div>';document.getElementById("recentProjects").innerHTML="";document.getElementById("activity").innerHTML="";document.getElementById("projectCount").textContent="Workspace unavailable";document.getElementById("projectTotal").textContent="Workspace unavailable";document.getElementById("allProjects").innerHTML="";document.getElementById("companyList").innerHTML="";return;}
  const ps=c.projects||[], total=ps.reduce((a,p)=>a+Number(p.value||0),0), active=ps.filter(p=>p.status==='Active').length, completed=ps.filter(p=>p.status==='Completed').length;
  document.getElementById('metrics').innerHTML=[
  ['Total projects',ps.length,'▣','All recorded jobs'],['Active projects',active,'⚒','Currently marked active'],['Completed projects',completed,'✓','Marked completed'],['Contract value',money(total),'◈','Sum of recorded project values']
@@ -172,12 +175,12 @@ function renderProjects(){
 function renderCompanies(){document.getElementById('companyList').innerHTML=state.companies.map(c=>`<div style="padding:12px 0;border-bottom:1px solid #e5eaf0;display:flex;justify-content:space-between;gap:10px"><div><strong>${esc(c.name)}</strong><div class="muted" style="font-size:11px">${c.projects.length} project(s)</div></div>${c.id===state.activeCompany?'<span class="status">Active workspace</span>':`<button class="btn secondary" onclick="switchCompany('${c.id}')">Switch</button>`}</div>`).join('')}
 function showPanel(name){document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));document.getElementById('panel-'+name).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.panel===name));document.getElementById('crumbName').textContent=name[0].toUpperCase()+name.slice(1);if(name==='projects')renderProjects();if(name==='settings')renderCompanies()}
 document.getElementById('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-panel]');if(b)showPanel(b.dataset.panel)});
-document.getElementById('companySelect').addEventListener('change',e=>{state.activeCompany=e.target.value;save();render()});
+document.getElementById('companySelect').addEventListener('change',e=>{const matches=(state.companies||[]).filter(c=>c&&String(c.id)===String(e.target.value));if(matches.length!==1){render();return;}state.activeCompany=matches[0].id;save();render()});
 function openProjectModal(){document.getElementById('projectModal').classList.add('open');document.getElementById('pName').focus()}
 function closeProjectModal(){document.getElementById('projectModal').classList.remove('open')}
 document.getElementById('projectForm').addEventListener('submit',e=>{e.preventDefault();const p={id:'p'+Date.now(),name:document.getElementById('pName').value.trim(),client:document.getElementById('pClient').value.trim(),location:document.getElementById('pLocation').value.trim(),value:Number(document.getElementById('pValue').value||0),date:document.getElementById('pDate').value,status:document.getElementById('pStatus').value,notes:document.getElementById('pNotes').value.trim()};if(!p.name)return;company().projects.push(p);save();e.target.reset();closeProjectModal();render();showPanel('projects')});
-function addCompany(){const n=prompt('Enter the new company or contractor workspace name:');if(!n||!n.trim())return;const c={id:'co'+Date.now(),name:n.trim(),projects:[]};state.companies.push(c);state.activeCompany=c.id;save();render();showPanel('settings')}
-function switchCompany(id){state.activeCompany=id;save();render()}
+function addCompany(){const n=prompt('Enter the new company or contractor workspace name:');if(!n||!n.trim())return;if(!Array.isArray(state.companies))return;const id="co"+Date.now();if(state.companies.some(c=>c&&String(c.id)===id))return;const c={id,name:n.trim(),projects:[]};state.companies.push(c);state.activeCompany=c.id;save();render();showPanel('settings')}
+function switchCompany(id){const matches=(state.companies||[]).filter(c=>c&&String(c.id)===String(id));if(matches.length!==1)return;state.activeCompany=matches[0].id;save();render()}
 function exportData(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='winnerbuild-demo-data.json';a.click();URL.revokeObjectURL(a.href)}
 function resetData(){if(!confirm('Reset all local demo workspaces and restore sample data? Export first if you need a copy.'))return;state=JSON.parse(JSON.stringify(demo));save();render();showPanel('dashboard')}
 render();
