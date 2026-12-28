@@ -16,7 +16,8 @@ function validateCash(rows){
   if(!id)issues.push("A cash transaction is missing its identifier.");
   else{ids.set(id,(ids.get(id)||0)+1);byId.set(id,x);}
   if(!["Received","Paid"].includes(x.direction))issues.push("Cash transaction "+(id||i+1)+" has an invalid direction.");
-  if(!Number.isFinite(Number(x.amount))||Number(x.amount)<=0)issues.push("Cash transaction "+(id||i+1)+" has an invalid amount.");
+  const amountCents=cents(x.amount);
+  if(!Number.isSafeInteger(amountCents)||amountCents<=0||Math.abs(Number(x.amount)*100-amountCents)>1e-7)issues.push("Cash transaction "+(id||i+1)+" has an invalid amount; use a positive amount in whole cents.");
   if(!validDate(x.date))issues.push("Cash transaction "+(id||i+1)+" has an invalid date.");
  });
  ids.forEach((count,id)=>{if(count!==1)issues.push("Duplicate cash transaction identifier: "+id+".");});
