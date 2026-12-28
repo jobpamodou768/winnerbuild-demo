@@ -50,7 +50,7 @@ function validAssetData(){
  }
  for(const a of assets()){
   const history=events().filter(x=>x.assetId===a.id),registration=history.find(e=>e.type==="Condition update"&&String(e.details||"").startsWith("Asset registered from accepted delivery receipt "));
-  const legacyInitialCondition=registration&&String(registration.details||"").match(/initial condition (New|Good|Fair|Needs repair|Out of service)\\./)?.[1];
+  const legacyInitialCondition=registration&&String(registration.details||"").match(/initial condition (New|Good|Fair|Needs repair|Out of service)\./)?.[1];
   const initialCondition=registration?.condition||legacyInitialCondition||a.condition;
   let replayStatus=initialCondition==="Out of service"?"Under maintenance":"Active";
   for(const e of history){
