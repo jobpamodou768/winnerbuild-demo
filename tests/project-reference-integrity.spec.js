@@ -428,4 +428,62 @@ test("blocks a new delivery when an existing receipt disagrees with its purchase
   expect(result.received).toBe(1);
 });
 
+
+test("blocks opening supplier evaluations when evaluation IDs are duplicated", async ({ page }) => {
+  await seedWorkspace(page, {
+    supplierEvaluations: [
+      { id: "eval-duplicate", title: "First evaluation", specification: "Cement", quantity: 10, quotes: [], status: "Draft", createdAt: "2026-01-01T00:00:00.000Z" },
+      { id: "eval-duplicate", title: "Second evaluation", specification: "Blocks", quantity: 20, quotes: [], status: "Draft", createdAt: "2026-01-02T00:00:00.000Z" }
+    ]
+  });
+  await page.getByRole("button", { name: /Procurement/ }).click();
+  await page.locator("[data-c109-tab]").click();
+  let message = "";
+  page.once("dialog", async dialog => { message = dialog.message(); await dialog.accept(); });
+  await page.locator('[data-c109-open="eval-duplicate"]').first().click();
+  expect(message).toContain("duplicate evaluation");
+  await expect(page.locator("#c109-quote-form")).toHaveCount(0);
+  const count = await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany);
+    return c.supplierEvaluations.length;
+  });
+  expect(count).toBe(2);
+});
+
+test("blocks supplier quotation creation when supplier IDs are duplicated", async ({ page }) => {
+  await seedWorkspace(page, {
+    suppliers: [
+      { id: "supplier-duplicate", name: "Supplier One" },
+      { id: "supplier-duplicate", name: "Supplier Two" }
+    ],
+    supplierEvaluations: [
+      { id: "eval-valid", title: "Cement requirement", specification: "50kg cement", quantity: 10, quotes: [], status: "Draft", createdAt: "2026-01-01T00:00:00.000Z" }
+    ]
+  });
+  await page.getByRole("button", { name: /Procurement/ }).click();
+  await page.locator("[data-c109-tab]").click();
+  await page.locator('[data-c109-open="eval-valid"]').click();
+  await page.locator("#c109-supplier").selectOption("supplier-duplicate");
+  await page.locator("#c109-ref").fill("QUOTE-001");
+  await page.locator("#c109-price").fill("500");
+  await page.locator("#c109-delivery").fill("100");
+  await page.locator("#c109-qqty").fill("10");
+  await page.locator("#c109-lead").fill("3");
+  await page.locator("#c109-credit").fill("0");
+  await page.locator("#c109-terms").fill("Payment on delivery");
+  await page.locator("#c109-valid").fill("2027-12-31");
+  await page.locator("#c109-reliability").fill("4");
+  await page.locator("#c109-evidence").fill("DEMO-EVIDENCE-001");
+  await page.locator("#c109-quote-form button[type=submit]").click();
+  await expect(page.locator("#c109-qerror")).toContainText("duplicate supplier IDs");
+  const result = await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany);
+    return { quotes: c.supplierEvaluations[0].quotes.length, supplierIds: c.suppliers.map(x => x.id) };
+  });
+  expect(result.quotes).toBe(0);
+  expect(result.supplierIds).toEqual(["supplier-duplicate", "supplier-duplicate"]);
+});
+
 });
