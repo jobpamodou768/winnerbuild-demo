@@ -761,4 +761,64 @@ test("blocks technical quantity creation when existing technical record IDs are 
     expect(result).toEqual([]);
   });
 
+
+  test("drawing editor cannot overwrite coordinated drawing revision metadata", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "editor-revision-p1", name: "Editor revision project" }],
+      buildingDesigns: [{ id: "WBD-editor-revision-p1", projectId: "editor-revision-p1", revision: 2 }],
+      drawingSheets: [{
+        id: "generated-sheet-r2", projectId: "editor-revision-p1",
+        designId: "WBD-editor-revision-p1", designRevision: 2,
+        generatedFrom: { designId: "WBD-editor-revision-p1" },
+        drawingNo: "A-101", revision: "R2", title: "Current coordinated plan",
+        elements: [], packageState: "Generated", status: "Generated"
+      }]
+    });
+    await page.getByRole("button", { name: /Drawings/ }).click();
+    await page.locator('[data-wbds-tab="sheets"]').click();
+    await page.locator('[data-wbds-open="generated-sheet-r2"]').click();
+    await page.locator("#wbdsTitle").fill("Attempted overwrite");
+    await page.locator("#wbdsSave").click();
+    await expect(page.locator("#wbdsMsg")).toContainText("coordinated design revision");
+    const result = await page.evaluate(() => window.company().drawingSheets[0]);
+    expect(result).toMatchObject({
+      id: "generated-sheet-r2", designId: "WBD-editor-revision-p1",
+      designRevision: 2, revision: "R2", title: "Current coordinated plan"
+    });
+  });
+
+  test("technical workflow only offers current drawings and flags accepted quantities from superseded revisions", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "technical-current-p1", name: "Technical current project" }],
+      buildingDesigns: [{ id: "WBD-technical-current-p1", projectId: "technical-current-p1", revision: 2 }],
+      drawingSheets: [
+        {
+          id: "technical-drawing-r1", projectId: "technical-current-p1",
+          designId: "WBD-technical-current-p1", designRevision: 1,
+          drawingNo: "A-101", revision: "R1", title: "Old plan",
+          packageState: "Superseded", status: "Superseded"
+        },
+        {
+          id: "technical-drawing-r2", projectId: "technical-current-p1",
+          designId: "WBD-technical-current-p1", designRevision: 2,
+          drawingNo: "A-101", revision: "R2", title: "Current plan",
+          packageState: "Generated", status: "Generated"
+        }
+      ],
+      technicalRecords: [{
+        id: "technical-accepted-r1", projectId: "technical-current-p1",
+        description: "Old foundation quantity", quantity: 12, unit: "m³",
+        sourceType: "Drawing", sourceRef: "A-101", drawingId: "technical-drawing-r1",
+        revision: "R1", checkStatus: "Checked by user",
+        estimateReviewStatus: "Accepted", estimateAcceptedAt: "2026-12-01T00:00:00.000Z"
+      }]
+    });
+    await page.getByRole("button", { name: /Technical Workflow/ }).click();
+    const options = await page.locator("#wbTechDrawing option").evaluateAll(items => items.map(x => x.value));
+    expect(options).toContain("technical-drawing-r2");
+    expect(options).not.toContain("technical-drawing-r1");
+    await expect(page.locator("#wbTechList")).toContainText("Review required");
+    await expect(page.locator('[data-tech-act="estimate"][data-id="technical-accepted-r1"]')).toBeDisabled();
+  });
+
 });
