@@ -1147,6 +1147,22 @@ test("reports malformed and duplicate closeout records separately from valid dec
     expect(after).toBe(before);
   });
 
+  test("drawing lifecycle report excludes superseded sheets from current totals and preserves historical counts", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "report-drawing-p1", name: "Drawing lifecycle project" }],
+      buildingDesigns: [{ id: "report-drawing-design", projectId: "report-drawing-p1", revision: 2 }],
+      drawingSheets: [
+        { id: "report-drawing-old", projectId: "report-drawing-p1", designId: "report-drawing-design", designRevision: 1, drawingNo: "A-001", revision: "R1", packageState: "Superseded", status: "Superseded" },
+        { id: "report-drawing-current", projectId: "report-drawing-p1", designId: "report-drawing-design", designRevision: 2, drawingNo: "A-001", revision: "R2", packageState: "Generated", status: "Current" }
+      ]
+    });
+    await page.getByRole("button", { name: /Reports/ }).click();
+    await expect(page.locator("#panel-reports")).toContainText("Drawing revision lifecycle");
+    await expect(page.locator("#panel-reports")).toContainText("Current drawing sheets");
+    await expect(page.locator("#panel-reports")).toContainText("Superseded historical sheets");
+    await expect(page.locator("#panel-reports")).toContainText("Drawing lifecycle project");
+  });
+
   test("purchase order value excludes draft and cancelled orders but retains issued and completed order history", async ({ page }) => {
     await seedWorkspace(page, {
       projects: [{ id: "report-order-p1", name: "Order lifecycle project", status: "Active" }],
