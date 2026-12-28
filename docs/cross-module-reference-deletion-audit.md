@@ -123,7 +123,7 @@ The absence of edit/delete controls protects references by making these master r
 
 ## Regression coverage added
 
-`tests/project-reference-integrity.spec.js` contains twenty-six Playwright scenarios:
+`tests/project-reference-integrity.spec.js` contains twenty-eight Playwright scenarios:
 
 1. Project deletion is blocked when a work-progress record references the project.
 2. Renaming a project updates the displayed project label in contract views through the stable project ID.
@@ -151,6 +151,8 @@ The absence of edit/delete controls protects references by making these master r
 24. A site-input change creates a new starter-plan revision while preserving an earlier Technical Workflow quantity snapshot.
 25. Starter-plan saves are blocked when more than one building design is registered for the same project.
 26. Starter-plan generation is blocked when historical generated sheets point to a different or missing design identity.
+27. A malformed building-design register is preserved and blocks a save.
+28. A malformed drawing-sheet register is preserved and blocks generation.
 
 ## Coordinated starter-plan generator safeguards
 
@@ -160,6 +162,7 @@ The absence of edit/delete controls protects references by making these master r
 - Existing drawing-sheet IDs must be present and unique. Generated sheets must have valid revision metadata, and drawing numbers must be unique within each design revision. Manual sheets are checked for stable IDs but are not misclassified as generated revisions.
 - Generated sheet IDs are checked for collision before any new sheets are appended. Prior sheets are only treated as revisions of the current design when their design identity matches.
 - Historical generated sheets that point to a different or missing design identity block generation for manual reconciliation; they are not silently orphaned or superseded under another design.
+- Malformed building-design or drawing-sheet registers are preserved and rejected; the generator does not replace corrupted objects with empty arrays.
 - The package signature now includes site survey, structural design, surveyed boundary points, structural reference locations and foundation quantities, so those changes cannot be mistaken for an unchanged drawing package.
 - Existing technical quantity records are not rewritten when a new design revision is generated; their original source reference, revision and quantity snapshot remain attached to the earlier record. Current-revision checks can therefore distinguish old quantities from the latest design.
 - These remain browser-local safeguards. They do not establish backend uniqueness, authorization, immutable audit history or production tenant isolation.
@@ -168,7 +171,7 @@ The absence of edit/delete controls protects references by making these master r
 
 - Source changes and the new test file were committed to the isolated audit branch.
 - Branch comparison is recorded separately after each audit batch; the branch remains isolated from the baseline.
-- The twenty-six Playwright scenarios have **not** been executed in a browser. Drawing-editor and trade-package save guards still have no dedicated runtime scenarios. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
+- The twenty-eight Playwright scenarios have **not** been executed in a browser. Drawing-editor and trade-package save guards still have no dedicated runtime scenarios. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
 - Supplier and inventory master records currently have no edit/delete UI; equipment asset identity fields likewise have no direct edit/delete UI. C-109 now fails closed on duplicate/missing evaluation IDs, quotation IDs or supplier IDs before quote changes/submission. These browser-local guards are not substitutes for backend uniqueness constraints.
 - This is not browser-runtime verification, backend authorization, tenant isolation, immutable audit logging, or production-readiness certification.
 - Finance files were not changed. No merge to `main`, production deployment, or paid build activity was performed.
