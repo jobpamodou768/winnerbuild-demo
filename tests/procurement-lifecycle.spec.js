@@ -903,4 +903,49 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await expect(page.getByText(/Available quantity: Reconciliation required bag/)).toBeVisible();
   });
 
+
+  test("flags material consumption linked to a duplicated estimate identifier", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      const estimate = c.estimates.find(x => x.id === "estimate-1");
+      c.estimates.push({ ...JSON.parse(JSON.stringify(estimate)), title: "Duplicate estimate record" });
+      c.stockMovements.push({
+        id: "move-consume-duplicate-estimate", number: "USE-DUP-EST", itemId: "item-1",
+        quantity: -1, type: "Project consumption", date: "2026-12-03",
+        projectId: "p1", estimateId: "estimate-1", estimateLineIndex: 0,
+        technicalSourceId: "tech-1", technicalSourceRevision: "1",
+        technicalSourceRef: "TECH-1", note: "Consumption with duplicate estimate identity"
+      });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="inventory"]').click();
+    await expect(page.getByText(/Available quantity: Reconciliation required bag/)).toBeVisible();
+  });
+
+  test("flags material consumption linked to a duplicated technical source identifier", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      const source = c.technicalRecords.find(x => x.id === "tech-1");
+      c.technicalRecords.push({ ...JSON.parse(JSON.stringify(source)), title: "Duplicate technical source" });
+      c.stockMovements.push({
+        id: "move-consume-duplicate-source", number: "USE-DUP-SRC", itemId: "item-1",
+        quantity: -1, type: "Project consumption", date: "2026-12-03",
+        projectId: "p1", estimateId: "estimate-1", estimateLineIndex: 0,
+        technicalSourceId: "tech-1", technicalSourceRevision: "1",
+        technicalSourceRef: "TECH-1", note: "Consumption with duplicate technical source identity"
+      });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="inventory"]').click();
+    await expect(page.getByText(/Available quantity: Reconciliation required bag/)).toBeVisible();
+  });
+
 });
