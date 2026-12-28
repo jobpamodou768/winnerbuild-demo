@@ -106,6 +106,23 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
   });
 
 
+  test("blocks equipment registration dated before its accepted delivery receipt", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.locator("#asset-receipt").selectOption("grn-eq");
+    await page.locator("#asset-count").fill("1");
+    await page.locator("#asset-tags").fill("WB-BACKDATED-001");
+    await page.locator("#asset-date").fill("2026-12-01");
+    await page.locator("#asset-location").fill("Main equipment yard");
+    await page.locator("#asset-register-form button[type=submit]").click();
+    await expect(page.locator("#asset-register-error")).toContainText("Registration date cannot precede the accepted delivery receipt date");
+    const count = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return (c.equipmentAssets || []).length;
+    });
+    expect(count).toBe(0);
+  });
+
   test("blocks an asset event dated before its registration", async ({ page }) => {
     await seedEquipmentReceipt(page);
     await page.locator("#asset-receipt").selectOption("grn-eq");
