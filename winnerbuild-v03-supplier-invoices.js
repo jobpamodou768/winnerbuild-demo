@@ -42,6 +42,7 @@ const paymentAllocated=c=>["active","reversed"].includes(cashState(c))?(allocati
 const audit=(action,type,id,detail)=>{const rows=arr("financeAuditEvents");rows.push({id:uid(),action,recordType:type,recordId:id,detail:String(detail||"").slice(0,180),at:new Date().toISOString()});};
 const fmtDate=s=>esc(s||"Not recorded");
 function validHistory(){
+ const cashIssues=window.WBFinanceIntegrity.validateCash(cash());if(cashIssues.length)return "Cash reversal history is invalid: "+cashIssues[0];
  const ids=new Set(), refs=new Set();
  for(const i of invoices()){
   if(!i.id||ids.has(i.id)||!supplier(i.supplierId)||!order(i.orderId)||!validDate(i.invoiceDate)||i.dueDate&&(!validDate(i.dueDate)||i.dueDate<i.invoiceDate)||!window.WBFinanceIntegrity.validCentsAmount(i.amount)||!String(i.reference||"").trim()||order(i.orderId).supplierId!==i.supplierId||order(i.orderId).itemId!==i.itemId||!Number.isFinite(acceptedForOrder(order(i.orderId))))return "An existing invoice has a duplicate ID or invalid supplier, order, date, reference, amount or accepted-delivery link.";
