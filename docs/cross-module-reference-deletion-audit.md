@@ -40,6 +40,28 @@ Previously, worker deletion checked assignments, attendance and pay records but 
 
 Contract views previously displayed the saved `projectName` snapshot. Contract list and detail views now resolve the current project name from the contract's `projectId`, without rewriting contract records or transferring ownership of contract data to the Projects module. Client and contract record lookup also rejects ambiguous duplicate IDs.
 
+## Supplier, inventory, equipment and workforce edit consistency
+
+### Supplier master records
+
+The current Procurement supplier register exposes supplier creation and read/search only; there is no supplier edit or delete action. Existing supplier IDs are validated as unique before new inventory items and purchase orders are created. Supplier quotations and purchase orders retain supplier IDs, and downstream invoice / receipt reconciliation checks the linked supplier identity. This avoids silent mutation today, but a future supplier correction workflow must preserve the old supplier identity in historical transactions and should use a controlled merge/alias process rather than reassigning old orders.
+
+### Inventory master records
+
+The current inventory register exposes item creation and read/search only; there is no item edit or delete action. Inventory IDs are referenced by purchase orders, receipts, stock movements, supplier returns/replacements, allocations and equipment assets. Stock reconciliation fails closed when item references or movement identifiers are invalid. A future item correction workflow must not rewrite an item's kind, unit or identity after transactions exist; use a controlled replacement/merge with explicit conversion and retained history instead.
+
+### Equipment assets
+
+The equipment register has no direct edit or delete action for asset identity fields (tag, serial, item, order, receipt, invoice, ownership and acquisition cost). Changes to location, custodian, condition and lifecycle state are recorded through dated asset events, which retain the asset ID and event history. Asset lifecycle validation continues to check the accepted receipt, purchase order, inventory item and invoice references. Do not add destructive asset deletion; use lifecycle transitions and retained history.
+
+### Workforce identity — additional protection implemented
+
+Worker profiles can be edited, while assignments, attendance, work-progress and pay records retain a worker ID and display the current profile name/trade. Previously, changing a worker's name or trade could silently relabel historical records. The worker editor now blocks name or trade changes whenever any of those operational records reference the worker. Other profile fields (availability, skills and work-related notes) remain editable. Missing or duplicate worker IDs fail closed during edit. A verified identity correction will require a separate, auditable correction process rather than an ordinary profile edit.
+
+### Supplier and inventory future-work limitation
+
+The absence of edit/delete controls protects references by making these master records effectively immutable in the current demo, but it is not a complete lifecycle-management interface. Before real deployment, add explicit deactivation, duplicate-resolution and authorised correction workflows that preserve transaction snapshots and never rewrite historical supplier/item identity.
+
 ## Existing protections retained
 
 - Client deletion is blocked while a contract references that client.
@@ -60,12 +82,14 @@ Contract views previously displayed the saved `projectName` snapshot. Contract l
 3. Estimate deletion is blocked when a purchase order references the estimate.
 4. Estimate editing is blocked when a purchase order depends on its saved estimate snapshot.
 5. Worker deletion is blocked when a work-progress record references the worker.
+6. Worker name/trade edits are blocked when an assignment, attendance, work-progress or pay record references the worker.
 
 ## Verification boundary
 
 - Source changes and the new test file were committed to the isolated audit branch.
 - The branch is seven commits ahead of `integration/winnerbuild-master` and has no divergence from that baseline.
 - The Playwright tests have **not** been executed. No GitHub Actions workflow was triggered.
+- Supplier and inventory master records currently have no edit/delete UI; equipment asset identity fields likewise have no direct edit/delete UI. This is documented as a current limitation, not as proof of future lifecycle workflows.
 - This is not browser-runtime verification, backend authorization, tenant isolation, immutable audit logging, or production-readiness certification.
 - Finance files were not changed. No merge to `main`, production deployment, or paid build activity was performed.
 
