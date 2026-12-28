@@ -875,4 +875,32 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await expect(page.getByText(/Available quantity: Reconciliation required bag/)).toBeVisible();
   });
 
+
+  test("flags duplicate identifiers in linked work activity history", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.stockMovements.push({
+        id: "move-consume-duplicate-activity", number: "USE-0001", itemId: "item-1",
+        quantity: -1, type: "Project consumption", date: "2026-12-03",
+        projectId: "p1", estimateId: "estimate-1", estimateLineIndex: 0,
+        technicalSourceId: "tech-1", technicalSourceRevision: "1",
+        technicalSourceRef: "TECH-1", workProgressId: "duplicate-activity",
+        note: "Consumption with a duplicate activity identifier"
+      });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.evaluate(() => {
+      window.WBGetWorkProgressRecords = () => [
+        { id: "duplicate-activity", projectId: "p1", activity: "Foundation" },
+        { id: "duplicate-activity", projectId: "p1", activity: "Blockwork" }
+      ];
+    });
+    await page.locator('[data-pr-tab="inventory"]').click();
+    await expect(page.getByText(/Available quantity: Reconciliation required bag/)).toBeVisible();
+  });
+
 });
