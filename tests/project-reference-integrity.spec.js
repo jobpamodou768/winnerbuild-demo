@@ -1163,6 +1163,17 @@ test("reports malformed and duplicate closeout records separately from valid dec
     await expect(page.locator("#panel-reports")).toContainText("Drawing lifecycle project");
   });
 
+  test("malformed cash transaction register withholds finance-derived cash metrics", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "cash-malformed-p1", name: "Malformed cash project", status: "Active" }],
+      cashTransactions: "not-an-array"
+    });
+    await page.getByRole("button", { name: /Reports/ }).click();
+    await expect(page.locator("#panel-reports")).toContainText("Invalid cash ledger records");
+    await expect(page.locator("#panel-reports")).toContainText("Cash transaction register is missing or malformed");
+    await expect(page.locator("#panel-reports")).toContainText("Withheld");
+  });
+
   test("invalid cash reversal linkage withholds cash-derived Reports totals without changing ledger records", async ({ page }) => {
     await seedWorkspace(page, {
       projects: [{ id: "cash-audit-p1", name: "Cash audit project", status: "Active" }],
