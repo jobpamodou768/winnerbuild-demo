@@ -113,15 +113,34 @@
     const rows=(key)=>{const value=ws[key];if(value===undefined||value===null)return [];if(!Array.isArray(value)){issues.push(key+" register is invalid; reconcile it before closing the project.");return [];}return value;};
     const linked=(key)=>rows(key).filter(x=>x&&String(x.projectId||x.sourceProjectId||"")===String(id));
     const unique=(key,items)=>{if(items.some(x=>!x.id)||new Set(items.map(x=>x.id)).size!==items.length)issues.push(key+" contains missing or duplicate record IDs.");};
-    const milestones=linked("milestones");unique("Milestones",milestones);
+    const milestones=linked("projectMilestones");unique("Project milestones",milestones);
     milestones.forEach(m=>{const updates=Array.isArray(m.updates)?m.updates:[];const latest=updates.slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))).slice(-1)[0];if(!latest||!Number.isFinite(Number(latest.percent))||Number(latest.percent)<100)issues.push("Milestone "+(m.title||m.id)+" is not recorded as 100% complete.");});
     const risks=linked("projectRisks");unique("Risks",risks);risks.filter(x=>!["Closed","Resolved"].includes(x.status)).forEach(x=>issues.push("Risk remains open: "+(x.title||x.id)+"."));
     const delays=linked("projectDelays");unique("Delay events",delays);delays.filter(x=>x.status!=="Closed").forEach(x=>issues.push("Delay event remains open: "+(x.cause||x.id)+"."));
     const variations=linked("projectVariations");unique("Variations",variations);variations.filter(x=>["Draft","Submitted"].includes(x.status)).forEach(x=>issues.push("Variation awaits a decision: "+(x.title||x.id)+"."));
     const recoveries=linked("recoveryPlans");unique("Recovery plans",recoveries);recoveries.filter(x=>!["Completed","Closed","Cancelled"].includes(x.status)).forEach(x=>issues.push("Recovery plan is not closed: "+(x.title||x.id)+"."));
     const orders=linked("purchaseOrders");unique("Purchase orders",orders);orders.filter(x=>!["Cancelled","Closed","Received"].includes(x.status)).forEach(x=>issues.push("Purchase order remains unfulfilled: "+(x.number||x.id)+"."));
-    const allocations=linked("equipmentAllocations");unique("Equipment allocations",allocations);allocations.filter(x=>!x.returned).forEach(x=>issues.push("Equipment remains allocated: "+(x.id||"unknown allocation")+"."));
+    const allocations=linked("assetAllocations");unique("Equipment allocations",allocations);allocations.filter(x=>!x.returned).forEach(x=>issues.push("Equipment remains allocated: "+(x.id||"unknown allocation")+"."));
     const contracts=linked("contracts");unique("Contracts",contracts);contracts.filter(x=>["Signed","Active"].includes(x.status)).forEach(x=>issues.push("Contract still has an active contractual status: "+(x.title||x.id)+"."));
+    const obligations=linked("financeObligations");unique("Finance obligations",obligations);obligations.filter(x=>x.status==="Open").forEach(x=>issues.push("Open finance obligation remains: "+(x.title||x.id)+" ("+x.kind+")."));
+    const invoices=linked("supplierInvoices");unique("Supplier invoices",invoices);
+    const invoiceAllocations=rows("supplierInvoiceAllocations"),credits=rows("supplierCreditNotes"),cash=rows("cashTransactions");
+    invoices.forEach(inv=>{
+      const invPayments=invoiceAllocations.filter(a=>a&&a.invoiceId===inv.id);
+      let paid=0,invalidPayment=false;
+      invPayments.forEach(a=>{const tx=cash.filter(x=>x&&x.id===a.cashTransactionId);if(tx.length!==1||tx[0].direction!=="Paid"||tx[0].reversalOf||tx[0].reversedBy||!Number.isFinite(Number(a.amount))||Number(a.amount)<=0){invalidPayment=true;return;}paid+=Math.round(Number(a.amount)*100);});
+      const approvedCredits=credits.filter(x=>x&&x.invoiceId===inv.id&&(!x.approvalStatus||x.approvalStatus==="Approved")).reduce((n,x)=>n+Math.round(Number(x.amount||0)*100),0);
+      const total=Math.round(Number(inv.amount)*100);
+      if(invalidPayment||!Number.isFinite(total)||total<=0||!Number.isFinite(approvedCredits)||paid+approvedCredits>total){issues.push("Supplier invoice "+(inv.reference||inv.id)+" has invalid or unreconciled payment/credit links.");return;}
+      if(total-paid-approvedCredits>0)issues.push("Supplier invoice remains unpaid: "+(inv.reference||inv.id)+" (balance "+((total-paid-approvedCredits)/100).toFixed(2)+" GMD).");
+    });
+    const projectOrders=linked("purchaseOrders");
+    projectOrders.filter(o=>o.status==="Received"||o.status==="Closed").forEach(o=>{
+      const accepted=(rows("deliveries").filter(d=>d&&d.orderId===o.id).reduce((n,d)=>n+Number(d.acceptedQuantity??d.quantity??0),0));
+      const expected=Math.round(accepted*Number(o.unitPrice)*100);
+      const invoiced=Math.round(invoices.filter(i=>i.orderId===o.id).reduce((n,i)=>n+Number(i.amount||0),0)*100);
+      if(!Number.isFinite(expected)||!Number.isFinite(invoiced)||invoiced+1>expected)issues.push("Purchase order "+(o.number||o.id)+" has accepted deliveries not fully matched to supplier invoices.");
+    });
     const assignments=linked("assignments");unique("Workforce assignments",assignments);
     const workers=new Set(assignments.filter(x=>x.status==="Active").map(x=>String(x.workerId||"")).filter(Boolean));
     if(workers.size){const pay=rows("payRecords");unique("Workforce pay records",pay);pay.filter(x=>workers.has(String(x.workerId||""))&&x.kind==="Amount due"&&x.status!=="Paid").forEach(x=>issues.push("Unpaid or unconfirmed worker amount due exists for an active project assignee ("+(x.date||"date not recorded")+")."));}
