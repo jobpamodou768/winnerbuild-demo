@@ -617,4 +617,39 @@ test("blocks technical quantity creation when existing technical record IDs are 
     });
   });
 
+
+  test("blocks starter-plan saves when more than one design is registered for the same project", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "multi-design-p1", name: "Project with duplicate designs" }],
+      buildingDesigns: [
+        { id: "design-one", projectId: "multi-design-p1", revision: 1 },
+        { id: "design-two", projectId: "multi-design-p1", revision: 2 }
+      ]
+    });
+    await page.locator('[data-panel="drawings"]').click();
+    await page.locator("#wbcsSaveRooms").click();
+    await expect(page.locator("#wbcsStatus")).toContainText("More than one building design is registered for the same project");
+    const result = await page.evaluate(() => window.company().buildingDesigns);
+    expect(result.map(x => x.id)).toEqual(["design-one", "design-two"]);
+  });
+
+  test("blocks starter-plan generation when historical sheets point to a different design identity", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "orphan-sheet-p1", name: "Orphaned sheet project" }],
+      buildingDesigns: [],
+      drawingSheets: [{
+        id: "orphan-generated-sheet", projectId: "orphan-sheet-p1",
+        designId: "WBD-previous-design", designRevision: 1,
+        drawingNo: "A-101", status: "Issued"
+      }]
+    });
+    await page.locator('[data-panel="drawings"]').click();
+    page.once("dialog", dialog => dialog.accept());
+    await page.locator("#wbcsGenerate").click();
+    await expect(page.locator("#wbcsStatus")).toContainText("different or missing building-design identity");
+    const result = await page.evaluate(() => window.company().drawingSheets);
+    expect(result).toHaveLength(1);
+    expect(result[0].status).toBe("Issued");
+  });
+
 });
