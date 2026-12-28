@@ -721,4 +721,37 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await expect(page.locator(".pr-item").filter({ hasText: "Cement" })).toContainText("Reconciliation required");
   });
 
+
+  test("requires one correctly dated stock deduction for every supplier return", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierReturns = [{ id: "ret-missing-move", number: "RET-MISSING-MOVE",
+        receiptId: "grn-1", receiptNumber: "GRN-0001", orderId: "po-partial",
+        itemId: "item-1", supplierId: "sup-1", projectId: "p1", quantity: 1,
+        date: "2026-12-03", reason: "Return movement integrity test", inspector: "Storekeeper" }];
+      c.stockMovements = c.stockMovements.filter(m => m.type !== "Supplier return");
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="inventory"]').click();
+    await expect(page.locator(".pr-item").filter({ hasText: "Cement" })).toContainText("Reconciliation required");
+
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.stockMovements.push({ id: "ret-wrong-date-move", itemId: "item-1",
+        quantity: -1, type: "Supplier return", date: "2026-12-04", projectId: "p1",
+        orderId: "po-partial", receiptId: "grn-1", receiptNumber: "GRN-0001",
+        supplierReturnId: "ret-missing-move", returnNumber: "RET-MISSING-MOVE" });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="inventory"]').click();
+    await expect(page.locator(".pr-item").filter({ hasText: "Cement" })).toContainText("Reconciliation required");
+  });
+
 });
