@@ -1125,4 +1125,52 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     expect(result.newRevisionExists).toBe(true);
   });
 
+
+  test("preserves and flags existing orders, receipts and consumption after an estimate source is invalidated", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.estimates[0].sourceReviewRequired = true;
+      c.estimates[0].sourceReviewReason = "A linked drawing revision was superseded. Recheck the technical quantities.";
+      c.estimates[0].procurementApprovedAt = "";
+      c.stockMovements.push({
+        id: "usage-existing-stale-source", number: "USE-0001", itemId: "item-1",
+        quantity: -1, type: "Project consumption", date: "2026-12-03",
+        projectId: "p1", estimateId: "estimate-1", estimateLineIndex: 0,
+        technicalSourceId: "tech-1", technicalSourceRevision: "1",
+        technicalSourceRef: "TECH-1", note: "Historical consumption"
+      });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+
+    await page.locator('[data-pr-tab="orders"]').click();
+    await expect(page.getByText(/Source review required:/).first()).toBeVisible();
+    expect(await page.locator("#pr-o-estimate option").count()).toBe(1);
+
+    await page.locator('[data-pr-tab="receipts"]').click();
+    await expect(page.getByText(/Source review required:/).first()).toBeVisible();
+
+    await page.locator('[data-pr-tab="usage"]').click();
+    await expect(page.getByText(/Source review required:/).first()).toBeVisible();
+    expect(await page.locator("#pr-u-estimate option").count()).toBe(1);
+
+    const history = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return {
+        orders: c.purchaseOrders.length,
+        receipts: c.deliveries.length,
+        consumption: c.stockMovements.filter(x => x.type === "Project consumption").length,
+        approval: c.estimates[0].procurementApprovedAt || ""
+      };
+    });
+    expect(history.orders).toBe(1);
+    expect(history.receipts).toBe(1);
+    expect(history.consumption).toBe(1);
+    expect(history.approval).toBe("");
+  });
+
 });
