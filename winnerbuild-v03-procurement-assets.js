@@ -59,7 +59,8 @@ const estimateLineReviewIssue=(estimate,line)=>{
  const source=sources[0];
  if(source.estimateReviewStatus!=="Accepted"||source.projectId!==line.sourceProjectId||source.sourceRef!==line.sourceRef||String(source.revision||"")!==String(line.sourceRevision||"")||Number(source.quantity)!==Number(line.qty)||source.unit!==line.unit||String(source.drawingId||"")!==String(line.sourceDrawingId||""))return "Technical source changed or is no longer accepted.";
  if(line.sourceDrawingId){
-  const drawings=window.WBGetDrawingRevisions?window.WBGetDrawingRevisions(line.sourceProjectId).filter(x=>x&&x.id===line.sourceDrawingId):[];
+  const drawingStatus=window.WBGetDrawingRevisionStatus?window.WBGetDrawingRevisionStatus(line.sourceProjectId):{status:"invalid",error:"Drawing revision status service is unavailable."};if(drawingStatus.status==="invalid")return drawingStatus.error||"Drawing register integrity cannot be verified.";
+  const drawings=(drawingStatus.drawings||[]).filter(x=>x&&x.id===line.sourceDrawingId);
   if(drawings.length!==1||String(drawings[0].revision||"")!==String(line.sourceDrawingRevision||""))return "Linked drawing revision changed or is unavailable.";
  }
  const pkg=window.WBGetCoordinatedPackageStatus?window.WBGetCoordinatedPackageStatus(line.sourceProjectId):null;
