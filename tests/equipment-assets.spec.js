@@ -105,6 +105,32 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await expect(page.getByText(/Transfer · WB-MIX-001/)).toBeVisible();
   });
 
+
+  test("blocks an asset event dated before its registration", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.locator("#asset-receipt").selectOption("grn-eq");
+    await page.locator("#asset-count").fill("1");
+    await page.locator("#asset-tags").fill("WB-CHRONO-001");
+    await page.locator("#asset-date").fill("2026-12-10");
+    await page.locator("#asset-location").fill("Main equipment yard");
+    await page.locator("#asset-register-form button[type=submit]").click();
+    await expect(page.getByText("WB-CHRONO-001 · Concrete Mixer")).toBeVisible();
+
+    await page.locator("#asset-event-target").selectOption({ label: /WB-CHRONO-001/ });
+    await page.locator("#asset-event-type").selectOption("Maintenance");
+    await page.locator("#asset-event-date").fill("2026-12-09");
+    await page.locator("#asset-event-details").fill("Invalid backdated maintenance");
+    await page.locator("#asset-event-form button[type=submit]").click();
+    await expect(page.locator("#asset-event-error")).toContainText("on or after registration");
+    const events = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.equipmentAssetEvents.filter(x => x.assetId === c.equipmentAssets.find(a => a.tag === "WB-CHRONO-001").id);
+    });
+    expect(events).toHaveLength(1);
+    expect(events[0].type).toBe("Condition update");
+  });
+
   test("rejects duplicate asset tags and registration above accepted receipt quantity", async ({ page }) => {
     await seedEquipmentReceipt(page);
     await page.locator("#asset-receipt").selectOption("grn-eq");
