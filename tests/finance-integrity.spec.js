@@ -155,6 +155,19 @@ test.describe("WinnerBuild finance integrity", () => {
     await expect(finance).toContainText("Remaining: D19,000");
   });
 
+  test("accepts signed whole-cent statement balances and rejects fractional cents", async ({ page }) => {
+    const result = await page.evaluate(() => ({
+      negativeWholeCent: WBFinanceIntegrity.validCentsValue(-125.25),
+      zero: WBFinanceIntegrity.validCentsValue(0),
+      fractionalCent: WBFinanceIntegrity.validCentsValue(10.005),
+      blank: WBFinanceIntegrity.validCentsValue("")
+    }));
+    expect(result).toEqual({ negativeWholeCent: true, zero: true, fractionalCent: false, blank: false });
+    const fractional = await page.evaluate(() => WBFinanceIntegrity.build([], "2026-01-01", "2026-01-31", 0, 10.005));
+    expect(fractional.ok).toBe(false);
+    expect(fractional.issues.join(" ")).toContain("whole-cent");
+  });
+
   test("uses only the latest saved version of each period", async ({ page }) => {
     const latest = await page.evaluate(() => WBFinanceIntegrity.latestPeriods([
       { id: "old", startDate: "2026-01-01", endDate: "2026-01-31", created: "2026-02-01T10:00:00Z" },
