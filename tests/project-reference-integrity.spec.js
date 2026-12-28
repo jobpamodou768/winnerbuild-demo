@@ -1259,6 +1259,45 @@ test("reports malformed and duplicate closeout records separately from valid dec
     expect(after).toBe(before);
   });
 
+  test("a reversal entry cannot itself be reversed; Reports withholds cash figures and preserves the ledger", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "cash-chain-p1", name: "Cash chain project", status: "Active" }],
+      cashTransactions: [
+        { id: "cash-chain-original", direction: "Paid", amount: 300, date: "2026-12-01", projectId: "cash-chain-p1", reversedBy: "cash-chain-reversal" },
+        { id: "cash-chain-reversal", direction: "Received", amount: 300, date: "2026-12-02", projectId: "cash-chain-p1", reversalOf: "cash-chain-original", reversedBy: "cash-chain-second" },
+        { id: "cash-chain-second", direction: "Paid", amount: 300, date: "2026-12-03", projectId: "cash-chain-p1", reversalOf: "cash-chain-reversal" }
+      ]
+    });
+    const before = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      return JSON.stringify(state.companies.find(x => x.id === state.activeCompany).cashTransactions);
+    });
+    await page.getByRole("button", { name: /Reports/ }).click();
+    await expect(page.locator("#panel-reports")).toContainText("Invalid cash ledger records");
+    await expect(page.locator("#panel-reports")).toContainText("Withheld");
+    const after = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      return JSON.stringify(state.companies.find(x => x.id === state.activeCompany).cashTransactions);
+    });
+    expect(after).toBe(before);
+  });
+
+  test("malformed supplier invoice allocation register is preserved and blocks invoice processing", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "invoice-register-p1", name: "Invoice register project" }],
+      supplierInvoiceAllocations: { damaged: true },
+      supplierInvoices: []
+    });
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.getByRole("button", { name: /Invoices/ }).click();
+    await expect(page.locator("#panel-invoices")).toContainText("supplierInvoiceAllocations register is malformed");
+    const saved = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      return state.companies.find(x => x.id === state.activeCompany).supplierInvoiceAllocations;
+    });
+    expect(saved).toEqual({ damaged: true });
+  });
+
   test("orphan supplier return invalidates inventory reporting instead of being counted as valid stock flow", async ({ page }) => {
     await seedWorkspace(page, {
       projects: [{ id: "return-audit-p1", name: "Return audit project" }],
