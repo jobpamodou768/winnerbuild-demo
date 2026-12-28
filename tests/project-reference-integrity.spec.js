@@ -774,7 +774,7 @@ test("blocks technical quantity creation when existing technical record IDs are 
         elements: [], packageState: "Generated", status: "Generated"
       }]
     });
-    await page.getByRole("button", { name: /Drawings/ }).click();
+    await page.locator('[data-panel="drawings"]').click();
     await page.locator('[data-wbds-tab="sheets"]').click();
     await page.locator('[data-wbds-open="generated-sheet-r2"]').click();
     await page.locator("#wbdsTitle").fill("Attempted overwrite");
