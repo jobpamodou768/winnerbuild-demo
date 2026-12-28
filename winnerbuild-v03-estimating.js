@@ -54,8 +54,35 @@
     exclusions:document.getElementById("wbEExclusions").value.trim(),
     items:itemsRead()
   });
+  function estimateSourceIssue(e) {
+    for (const line of (e&&Array.isArray(e.items)?e.items:[])) {
+      if (!line.sourceId) continue;
+      const c=company(),sources=(c.technicalRecords||[]).filter(x=>x&&x.id===line.sourceId);
+      if(sources.length!==1)return "A linked technical source is missing or duplicated."; 
+      const source=sources[0],projects=(c.projects||[]).filter(p=>p&&p.id===line.sourceProjectId);
+      if(projects.length!==1||source.projectId!==line.sourceProjectId||source.estimateReviewStatus!=="Accepted"||source.sourceRef!==line.sourceRef||String(source.revision||"")!==String(line.sourceRevision||"")||Number(source.quantity)!==Number(line.qty)||source.unit!==line.unit)return "A linked technical source changed, is no longer accepted, or no longer matches this estimate snapshot."; 
+      if(String(source.drawingId||"")!==String(line.sourceDrawingId||""))return "The technical source drawing link changed."; 
+      if(line.sourceDrawingId){
+        const status=window.WBGetDrawingRevisionStatus?window.WBGetDrawingRevisionStatus(line.sourceProjectId):{status:"invalid",error:"Drawing revision status service is unavailable."};
+        if(status.status!=="current")return status.error||"A linked drawing revision is no longer current."; 
+        const drawings=(status.drawings||[]).filter(d=>d&&d.id===line.sourceDrawingId);
+        if(drawings.length!==1||String(drawings[0].revision||"")!==String(line.sourceDrawingRevision||""))return "A linked drawing revision is no longer current."; 
+      }
+      const pkg=window.WBGetCoordinatedPackageStatus?window.WBGetCoordinatedPackageStatus(line.sourceProjectId):null;
+      if(pkg&&pkg.status==="invalid")return pkg.error||"The coordinated drawing register is invalid."; 
+      if(pkg&&pkg.sheetCount&&line.sourceRevision!==""&&Number.isFinite(Number(String(line.sourceRevision).replace(/^R/i,"")))&&Number(String(line.sourceRevision).replace(/^R/i,""))!==Number(pkg.designRevision))return "A linked technical source belongs to an earlier design revision."; 
+    }
+    return "";
+  }
+  function refreshSourceReview(e) {
+    const issue=estimateSourceIssue(e);if(!issue)return false;
+    const changed=!e.sourceReviewRequired||e.sourceReviewReason!==issue||!!e.procurementApprovedAt||!!e.procurementApprovalNote;
+    e.sourceReviewRequired=true;e.sourceReviewReason=issue;e.procurementApprovedAt="";e.procurementApprovalNote="";
+    return changed;
+  }
   function render() {
     const q=(document.getElementById("wbEstimateSearch")?.value||"").toLowerCase();
+    let reviewChanged=false;list().forEach(e=>{if(refreshSourceReview(e))reviewChanged=true;});if(reviewChanged)save();
     const all=list().slice().sort((a,b)=>(b.updated||"").localeCompare(a.updated||""));
     const rows=all.filter(e=>[e.title,e.client,e.location,e.status].join(" ").toLowerCase().includes(q));
     document.getElementById("wbEstimateList").innerHTML=rows.map(e=>{
@@ -83,6 +110,7 @@
     document.getElementById("wbEstimateEditor").scrollIntoView({behavior:"smooth",block:"start"});
   }
   function detail(e) {
+    if(refreshSourceReview(e))save();
     const t=calc(e);
     const body=(e.items||[]).map(x=>"<tr><td>"+esc(x.description)+(x.sourceId?"<br><small>Source: "+esc(x.sourceId)+"</small>":"")+"</td><td>"+n(x.qty)+" "+esc(x.unit)+"</td><td>"+fmt(x.rate)+"</td><td>"+n(x.waste)+"%</td><td>"+fmt(lineAmount(x))+"</td></tr>").join("");
     document.getElementById("wbEstimateDetail").innerHTML="<div class='card' id='wbEstimatePrint'>"+(e.sourceReviewRequired?"<div class='est-status' role='status'>Source review required · "+esc(e.sourceReviewReason||"A linked technical source changed.")+"</div>":"")+"<div style='font-weight:800;color:#142b45;font-size:20px'>WinnerBuild</div><p class='est-note'>Construction estimate · Demonstration document</p><h2>"+esc(e.title)+"</h2><p>"+esc(e.client||"Client not specified")+" · "+esc(e.location||"Location not specified")+"</p><div class='est-detail'><div><small>Estimate date</small><strong>"+esc(e.date||"Not set")+"</strong></div><div><small>Valid until</small><strong>"+esc(e.valid||"Not specified")+"</strong></div></div><table class='est-print-table'><thead><tr><th>Description</th><th>Quantity</th><th>Unit rate</th><th>Wastage</th><th>Amount</th></tr></thead><tbody>"+body+"</tbody></table><div style='max-width:330px;margin:14px 0 0 auto' class='est-summary'><div class='est-summary-row'><span>Subtotal incl. wastage</span><strong>"+fmt(t.subtotal)+"</strong></div><div class='est-summary-row'><span>Contingency</span><strong>"+fmt(t.contingency)+"</strong></div><div class='est-summary-row'><span>Discount</span><strong>− "+fmt(t.discount)+"</strong></div><div class='est-summary-row total'><span>Estimated total</span><strong>"+fmt(t.total)+"</strong></div></div><h3>Assumptions</h3><p class='est-note est-pre'>"+esc(e.assumptions||"None recorded.")+"</p><h3>Exclusions</h3><p class='est-note est-pre'>"+esc(e.exclusions||"None recorded.")+"</p><p class='est-note'>Planning estimate only. User-entered rates are not independently verified. This is not a signed contract, invoice or guarantee of final construction cost.</p></div><div class='est-actions' style='margin-top:10px'>"+(e.procurementApprovedAt?"<span class='est-status ready'>Approved for procurement · "+esc(e.procurementApprovedAt.slice(0,10))+"</span>":"<button class='btn secondary' data-act='approve-procurement' data-id='"+esc(e.id)+"'>Approve for procurement</button>")+"<button class='btn secondary' data-act='edit' data-id='"+esc(e.id)+"'>Edit estimate</button><button class='btn secondary' data-act='print'>Print / save PDF</button><button class='btn secondary' data-act='back'>Back to estimates</button></div>";
