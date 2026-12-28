@@ -436,4 +436,20 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await expect(page.locator("#asset-register-form button[type=submit]")).toBeDisabled();
   });
 
+
+  test("does not offer an invoice whose supplier or item differs from the accepted equipment order", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierInvoices[0].supplierId = "different-supplier";
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="asset-register"]').click();
+    await page.locator("#asset-receipt").selectOption("grn-eq");
+    await expect(page.locator("#asset-invoice")).not.toContainText("INV-EQ-001");
+  });
+
 });
