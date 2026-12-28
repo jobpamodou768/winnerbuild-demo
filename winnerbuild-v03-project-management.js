@@ -61,7 +61,10 @@
       '<div class="detail-grid">' + fields.map(([label, value]) =>
         '<div class="detail-item"><small>' + esc(label) + '</small><strong>' + esc(value) + '</strong></div>'
       ).join("") + '</div><div class="detail-item" style="margin-top:12px"><small>Project notes</small><div class="detail-notes">' +
-      esc(p.notes || "No notes added.") + '</div></div>';
+      esc(p.notes || "No notes added.") + '</div></div>' +
+      (Array.isArray(company().projectCloseouts) ? company().projectCloseouts.filter(x=>x&&String(x.projectId)===String(p.id)).map(x=>
+        '<div class="detail-item" style="margin-top:12px"><small>Recorded project closeout</small><strong>'+esc(x.id)+'</strong><div class="detail-notes">Decision: '+esc(x.decision)+' · Recorded: '+esc(x.recordedAt)+' · Outstanding issues at check: '+esc(x.outstandingIssues)+'</div><small>'+esc(x.limitation)+'</small></div>'
+      ).join("") : "");
     document.getElementById("detailEditButton").dataset.projectId = p.id;
     detailBackdrop.classList.add("open");
   }
