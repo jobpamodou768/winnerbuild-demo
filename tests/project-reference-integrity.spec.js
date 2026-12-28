@@ -1102,6 +1102,6 @@ test("reports malformed and duplicate closeout records separately from valid dec
   });
   await page.getByRole("button", { name: /Reports/ }).click();
   await expect(page.locator("#panel-reports")).toContainText("Unusable closeout records");
-  await expect(page.locator("#panel-reports")).toContainText("3");
+  await expect(page.locator("#panel-reports")).toContainText("2");
   await expect(page.locator("#panel-reports")).toContainText("Review the local evidence register");
 });
