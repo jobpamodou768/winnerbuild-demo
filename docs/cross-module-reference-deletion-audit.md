@@ -312,3 +312,12 @@ The absence of edit/delete controls protects references by making these master r
 - Reports, procurement, Finance, supplier-invoice and test source files passed syntax-only parsing after this batch. Scenario 51 is authored only and has not been executed in a browser.
 - Finance source files and transaction records remain unchanged. No browser execution, CI, deployment, merge or billing-dependent workflow was performed.
 - The audit branch remains isolated and is 119 commits ahead, 0 behind integration/winnerbuild-master at this comparison. This is not a merge or production-readiness claim.
+
+## Reports drawing-revision lifecycle audit
+
+- Added a read-only drawing lifecycle section to Reports using the shared `WBGetDrawingRevisionStatus(projectId)` resolver for current drawing counts.
+- Superseded drawing sheets are counted as retained historical records and are not included in current active drawing totals. Projects with invalid drawing registers are counted separately; their current sheet count is withheld rather than guessed.
+- Added Playwright scenario 52 with an active revision and a superseded prior revision, asserting that Reports surfaces current and historical drawing lifecycle sections.
+- Reports and test source files passed syntax-only parsing. Scenario 52 is authored only and has not been executed in a browser.
+- Supplier-return and replacement integrity remains enforced by the procurement stock validator, which validates return/replacement records and their corresponding stock movements before producing a valid inventory balance. This batch did not alter those transaction records or Finance source files.
+- No browser execution, CI, deployment, merge or billing-dependent workflow was performed.
