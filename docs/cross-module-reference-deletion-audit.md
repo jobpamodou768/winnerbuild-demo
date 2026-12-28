@@ -254,3 +254,15 @@ The absence of edit/delete controls protects references by making these master r
 - Procurement regression coverage for missing supplier/item references and a receipt/order supplier mismatch has been added; browser execution remains pending.
 - Keep the current JSON export clearly labelled as an all-workspace local demo export. Do not add import or imply company-scoped backup/restore until owner permissions, scope selection, validation, conflict handling and audit behaviour are designed and tested.
 - Keep destructive actions fail-closed; prefer status transitions or retained history for records with operational or financial dependencies.
+
+
+## Project closeout evidence and reporting audit
+
+- A successful transition to Completed now appends a project closeout evidence record to the selected company workspace's projectCloseouts register, after the existing cross-module dependency check returns no outstanding issues.
+- Each record captures a generated record ID, project ID, decision, timestamp, project identity snapshot, and the IDs/statuses/revisions of linked milestone, risk, delay, variation, recovery-plan, purchase-order, equipment-allocation, contract, finance-obligation, supplier-invoice, supplier-return and workforce-assignment records visible to the local workspace at the time of the check.
+- The completion path does not edit or delete earlier closeout records. Reopening and completing a project later creates a separate record and preserves the earlier one.
+- Completion is blocked if the closeout evidence register is malformed or contains missing/duplicate record IDs. No closeout record is written unless the project identity can be captured uniquely.
+- The project detail view displays recorded closeout decisions and timestamps so the local record can be reviewed. This is a summary view, not a full report export, and it does not establish that source documents were independently verified.
+- Added three Playwright scenarios (44–46): successful evidence capture, preservation of prior closeout records across a later completion, and fail-closed behaviour for a malformed/ambiguous evidence register. These tests are authored only and have not been executed in a browser.
+- The record is browser-local and can be altered by anyone with access to the device/browser storage. It is not cryptographically signed, immutable, server-authoritative, role-approved or tamper-evident. Production closeout reporting must move this append-only event to an authenticated server, bind it to the actor and permission decision, preserve source-document hashes/versions, and use server-enforced write-once history.
+- Finance source files and financial transactions were not modified. The closeout evidence record snapshots linked record identifiers and descriptive status fields; it does not settle, reverse, approve or rewrite financial records.
