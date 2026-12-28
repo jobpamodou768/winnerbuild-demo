@@ -1054,4 +1054,27 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     expect(recordCount).toBe(2);
   });
 
+
+  test("withdraws procurement approval and flags an estimate when its technical source is deleted", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => window.showPanel("technical"));
+    page.once("dialog", dialog => dialog.accept());
+    await page.locator('#wbTechList [data-tech-act="delete"]').click();
+    const result = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      const estimate = c.estimates[0];
+      return {
+        procurementApprovedAt: estimate.procurementApprovedAt || "",
+        sourceReviewRequired: estimate.sourceReviewRequired === true,
+        sourceReviewReason: estimate.sourceReviewReason || "",
+        technicalRecordCount: c.technicalRecords.filter(x => x.id === "tech-1").length
+      };
+    });
+    expect(result.procurementApprovedAt).toBe("");
+    expect(result.sourceReviewRequired).toBe(true);
+    expect(result.sourceReviewReason).toContain("deleted");
+    expect(result.technicalRecordCount).toBe(0);
+  });
+
 });
