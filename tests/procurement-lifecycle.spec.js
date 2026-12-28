@@ -1077,4 +1077,52 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     expect(result.technicalRecordCount).toBe(0);
   });
 
+
+  test("withdraws estimate procurement approval when a linked drawing receives a newer revision", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.drawings = [{
+        id: "drawing-rev-a", projectId: "p1", drawingNo: "S-01",
+        revision: "A", title: "Structural foundation plan",
+        discipline: "Structural", status: "Approved for construction",
+        created: "2026-11-01T00:00:00.000Z"
+      }];
+      c.technicalRecords[0].drawingId = "drawing-rev-a";
+      c.estimates[0].items[0].sourceDrawingId = "drawing-rev-a";
+      c.estimates[0].items[0].sourceDrawingRevision = "A";
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.evaluate(() => {
+      window.showPanel("drawings");
+      document.getElementById("wbDrawProject").value = "p1";
+      document.getElementById("wbDrawNumber").value = "S-01";
+      document.getElementById("wbDrawRevision").value = "B";
+      document.getElementById("wbDrawTitle").value = "Structural foundation plan";
+      document.getElementById("wbDrawDiscipline").value = "Structural";
+      document.getElementById("wbDrawStatus").value = "For review";
+      document.getElementById("wbDrawForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    const result = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return {
+        approvedAt: c.estimates[0].procurementApprovedAt || "",
+        estimateReviewRequired: c.estimates[0].sourceReviewRequired === true,
+        estimateReason: c.estimates[0].sourceReviewReason || "",
+        technicalStatus: c.technicalRecords[0].estimateReviewStatus,
+        oldDrawingStatus: c.drawings.find(x => x.id === "drawing-rev-a").status,
+        newRevisionExists: c.drawings.some(x => x.drawingNo === "S-01" && x.revision === "B")
+      };
+    });
+    expect(result.approvedAt).toBe("");
+    expect(result.estimateReviewRequired).toBe(true);
+    expect(result.estimateReason).toContain("drawing revision");
+    expect(result.technicalStatus).toBe("Review required");
+    expect(result.oldDrawingStatus).toBe("Superseded");
+    expect(result.newRevisionExists).toBe(true);
+  });
+
 });
