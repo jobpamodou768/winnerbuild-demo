@@ -125,6 +125,45 @@ function validatePeriods(records){
  }
  return {ok:issues.length===0,issues:[...new Set(issues)],latest};
 }
+function validateObligations(records,projects,cashRows){
+ const issues=[],ids=new Map(),projectRows=Array.isArray(projects)?projects:[],cash=Array.isArray(cashRows)?cashRows:[];
+ if(!Array.isArray(records))return {ok:false,issues:["Finance obligation register is missing or malformed."],openReceivables:null,openPayables:null,settledUnverified:0};
+ let openReceivables=0,openPayables=0,settledUnverified=0;
+ records.forEach((x,i)=>{
+  if(!x||typeof x!=="object"||Array.isArray(x)){issues.push("Finance obligation row "+(i+1)+" is malformed.");return;}
+  const id=String(x.id||"");
+  if(!id)issues.push("A finance obligation is missing its identifier.");
+  else ids.set(id,(ids.get(id)||0)+1);
+  if(!["Receivable","Payable"].includes(x.kind))issues.push("Finance obligation "+(id||i+1)+" has an invalid type.");
+  if(typeof x.title!=="string"||!x.title.trim())issues.push("Finance obligation "+(id||i+1)+" has no description.");
+  if(!validCentsAmount(x.amount))issues.push("Finance obligation "+(id||i+1)+" has an invalid amount.");
+  if(!["Open","Settled"].includes(x.status))issues.push("Finance obligation "+(id||i+1)+" has an invalid status.");
+  if(x.dueDate&&!validDate(x.dueDate))issues.push("Finance obligation "+(id||i+1)+" has an invalid due date.");
+  if(x.projectId){
+   const matches=projectRows.filter(p=>p&&String(p.id)===String(x.projectId));
+   if(matches.length!==1)issues.push("Finance obligation "+(id||i+1)+" has a missing or ambiguous project link.");
+  }
+  if(x.status==="Open"&&validCentsAmount(x.amount)){
+   if(x.kind==="Receivable")openReceivables+=Number(x.amount);
+   if(x.kind==="Payable")openPayables+=Number(x.amount);
+  }
+  if(x.status==="Settled"){
+   const links=Array.isArray(x.settlementTransactionIds)?x.settlementTransactionIds:[];
+   if(!links.length){settledUnverified++;issues.push("Settled obligation "+(id||i+1)+" has no linked cash settlement evidence.");}
+   else{
+    const linked=links.map(link=>cash.filter(c=>c&&String(c.id)===String(link)));
+    if(linked.some(matches=>matches.length!==1)){settledUnverified++;issues.push("Settled obligation "+(id||i+1)+" has a missing or ambiguous cash settlement link.");}
+    else{
+     const expected=x.kind==="Receivable"?"Received":"Paid";
+     const bad=linked.flat().some(c=>c.direction!==expected||c.reversalOf||c.reversedBy||!validCentsAmount(c.amount));
+     if(bad){settledUnverified++;issues.push("Settled obligation "+(id||i+1)+" is linked to an invalid, reversed or wrong-direction cash entry.");}
+    }
+   }
+  }
+ });
+ ids.forEach((count,id)=>{if(count!==1)issues.push("Duplicate finance obligation identifier: "+id+".");});
+ return {ok:issues.length===0,issues:[...new Set(issues)],openReceivables,openPayables,settledUnverified};
+}
 function assessEvidence(record,auditEvents){
  const issues=[];
  if(!record||typeof record!=="object"||Array.isArray(record))return {ok:false,issues:["Reconciliation record is malformed."],auditMatches:0,actorRecorded:false,statementEvidenceRecorded:false};
@@ -161,5 +200,5 @@ function build(rows,start,end,opening,closing){
   status:Math.abs(difference)<0.01?"Matched":"Difference found",
   transactionIds:snap.map(x=>x.id),transactionSnapshot:snap};
 }
-window.WBFinanceIntegrity={validDate,validCentsValue,validCentsAmount,validateCash,effectiveCash,assess,assessEvidence,latestPeriods,validatePeriods,build};
+window.WBFinanceIntegrity={validDate,validCentsValue,validCentsAmount,validateCash,validateObligations,effectiveCash,assess,assessEvidence,latestPeriods,validatePeriods,build};
 })();
