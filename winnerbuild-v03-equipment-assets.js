@@ -48,6 +48,13 @@ function validAssetData(){
   if(!e.id||eventIds.has(e.id)||!a||!validDate(e.date)||e.date<a.registeredDate||prior&&e.date<prior||!["Transfer","Maintenance","Repair","Maintenance completed","Repair completed","Return","Rental","Disposal","Condition update"].includes(e.type)||!String(e.details||"").trim())return "An existing asset event has a missing asset, duplicate ID, date before registration or earlier event, invalid event type or details.";
   eventIds.add(e.id);lastEventDate.set(e.assetId,e.date);
  }
+ const lifecycleStatus={Maintenance:"Under maintenance",Repair:"Under maintenance","Maintenance completed":"Active","Repair completed":"Active",Rental:"Rented out",Return:null,Disposal:"Disposed"};
+ for(const a of assets()){
+  const lastLifecycle=events().filter(e=>e.assetId===a.id&&Object.prototype.hasOwnProperty.call(lifecycleStatus,e.type)).slice(-1)[0];
+  if(!lastLifecycle)continue;
+  const expected=lastLifecycle.type==="Return"?(a.ownership==="Owned"?"Active":"Returned"):lifecycleStatus[lastLifecycle.type];
+  if(a.status!==expected)return "An asset's saved status does not match its latest lifecycle event. Reconcile the asset event history before continuing.";
+ }
  return "";
 }
 function receiptOptions(){
