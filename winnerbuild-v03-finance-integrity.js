@@ -81,11 +81,49 @@ function assess(record,rows){
  return {stale:issues.length>0||missing.length>0||added.length>0||changed.length>0,missing,added,changed,legacy:!saved,issues};
 }
 function latestPeriods(records){
- const sorted=records.slice().sort((a,b)=>String(a.created||"").localeCompare(String(b.created||"")));
+ const sorted=records.filter(x=>x&&typeof x==="object"&&!Array.isArray(x)&&validDate(x.startDate)&&validDate(x.endDate)&&x.startDate<=x.endDate)
+  .slice().sort((a,b)=>String(a.startDate).localeCompare(String(b.startDate))||String(a.endDate).localeCompare(String(b.endDate))||Number(a.version||0)-Number(b.version||0)||String(a.created||"").localeCompare(String(b.created||""))||String(a.id||"").localeCompare(String(b.id||"")));
  const latest=new Map();
- sorted.forEach(x=>{if(x&&validDate(x.startDate)&&validDate(x.endDate)&&x.startDate<=x.endDate)
-  latest.set(x.startDate+"|"+x.endDate,x);});
+ sorted.forEach(x=>latest.set(x.startDate+"|"+x.endDate,x));
  return [...latest.values()];
+}
+function validatePeriods(records){
+ const issues=[],ids=new Map(),groups=new Map(),byId=new Map();
+ if(!Array.isArray(records))return {ok:false,issues:["Reconciliation register is not an array."],latest:[]};
+ records.forEach((x,i)=>{
+  if(!x||typeof x!=="object"||Array.isArray(x)){issues.push("Reconciliation row "+(i+1)+" is not a valid record.");return;}
+  const id=String(x.id||"");
+  if(!id)issues.push("A reconciliation record is missing its identifier.");
+  else{ids.set(id,(ids.get(id)||0)+1);byId.set(id,x);}
+  if(!validDate(x.startDate)||!validDate(x.endDate)||x.startDate>x.endDate)issues.push("Reconciliation "+(id||i+1)+" has an invalid date range.");
+  if(x.version!==undefined&&(!Number.isInteger(Number(x.version))||Number(x.version)<1))issues.push("Reconciliation "+(id||i+1)+" has an invalid version number.");
+  if(validDate(x.startDate)&&validDate(x.endDate)&&x.startDate<=x.endDate){
+   const key=x.startDate+"|"+x.endDate;
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push(x);
+  }
+ });
+ ids.forEach((count,id)=>{if(count!==1)issues.push("Duplicate reconciliation identifier: "+id+".");});
+ groups.forEach((rows,key)=>{
+  const versions=new Map();
+  rows.forEach(x=>{if(x.version!==undefined){const v=Number(x.version);versions.set(v,(versions.get(v)||0)+1);}});
+  versions.forEach((count,v)=>{if(count>1)issues.push("Duplicate reconciliation version "+v+" for period "+key+".");});
+  rows.forEach(x=>{
+   if(x.supersedesId){
+    const previous=byId.get(String(x.supersedesId));
+    if(!previous||previous===x||previous.startDate!==x.startDate||previous.endDate!==x.endDate||
+       (x.version!==undefined&&previous.version!==undefined&&Number(previous.version)>=Number(x.version)))
+     issues.push("Reconciliation "+String(x.id||"") +" has an invalid supersedes link.");
+   }
+  });
+ });
+ const latest=latestPeriods(records);
+ for(let i=0;i<latest.length;i++)for(let j=i+1;j<latest.length;j++){
+  const a=latest[i],b=latest[j];
+  if(!(a.endDate<b.startDate||b.endDate<a.startDate))
+   issues.push("Saved reconciliation periods overlap: "+a.startDate+" to "+a.endDate+" and "+b.startDate+" to "+b.endDate+".");
+ }
+ return {ok:issues.length===0,issues:[...new Set(issues)],latest};
 }
 function build(rows,start,end,opening,closing){
  const issues=validateCash(rows);
@@ -101,5 +139,5 @@ function build(rows,start,end,opening,closing){
   status:Math.abs(difference)<0.01?"Matched":"Difference found",
   transactionIds:snap.map(x=>x.id),transactionSnapshot:snap};
 }
-window.WBFinanceIntegrity={validDate,validCentsValue,validCentsAmount,validateCash,effectiveCash,assess,latestPeriods,build};
+window.WBFinanceIntegrity={validDate,validCentsValue,validCentsAmount,validateCash,effectiveCash,assess,latestPeriods,validatePeriods,build};
 })();
