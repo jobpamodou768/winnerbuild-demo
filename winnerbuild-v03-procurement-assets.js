@@ -52,12 +52,12 @@ const field=(label,id,type="text",value="",extra="")=>'<div class="field"><label
 const select=(label,id,xs,v)=>'<div class="field"><label for="'+id+'">'+label+'</label><select id="'+id+'">'+options(xs,v)+'</select></div>';
 const projectOptions=()=>[["","No project linked"],...projects().map(p=>[p.id,p.name])];
 const estimateLineReviewIssue=(estimate,line)=>{
- if(!estimate||estimate.sourceReviewRequired)return estimate&&estimate.sourceReviewReason||"Estimate requires source review.";
+ if(!estimate||estimate.sourceReviewRequired||!estimate.procurementApprovedAt||estimate.status!=="Ready for review")return estimate&&estimate.sourceReviewReason||"Estimate approval is withdrawn or source review is required.";
  if(!line||!line.sourceId)return "Estimate line has no technical source link.";
  const sources=(company().technicalRecords||[]).filter(x=>x&&x.id===line.sourceId);
  if(sources.length!==1)return "Technical source is missing or duplicated.";
  const source=sources[0];
- if(source.estimateReviewStatus!=="Accepted"||source.projectId!==line.sourceProjectId||source.sourceRef!==line.sourceRef||String(source.revision||"")!==String(line.sourceRevision||"")||Number(source.quantity)!==Number(line.qty)||source.unit!==line.unit)return "Technical source changed or is no longer accepted.";
+ if(source.estimateReviewStatus!=="Accepted"||source.projectId!==line.sourceProjectId||source.sourceRef!==line.sourceRef||String(source.revision||"")!==String(line.sourceRevision||"")||Number(source.quantity)!==Number(line.qty)||source.unit!==line.unit||String(source.drawingId||"")!==String(line.sourceDrawingId||""))return "Technical source changed or is no longer accepted.";
  if(line.sourceDrawingId){
   const drawings=window.WBGetDrawingRevisions?window.WBGetDrawingRevisions(line.sourceProjectId).filter(x=>x&&x.id===line.sourceDrawingId):[];
   if(drawings.length!==1||String(drawings[0].revision||"")!==String(line.sourceDrawingRevision||""))return "Linked drawing revision changed or is unavailable.";
