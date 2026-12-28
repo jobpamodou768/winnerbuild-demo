@@ -175,4 +175,53 @@ test.describe("WinnerBuild cross-module reference protection", () => {
     expect(result.assignment.workerId).toBe("worker-history");
   });
 
+
+test("blocks milestone updates when the milestone ID is duplicated", async ({ page }) => {
+  await seedWorkspace(page, {
+    projects: [{ id: "p-ms", name: "Schedule project", status: "Active" }],
+    projectMilestones: [
+      { id: "ms-duplicate", projectId: "p-ms", title: "Foundation", plannedStart: "2026-01-01", plannedEnd: "2026-01-10", updates: [] },
+      { id: "ms-duplicate", projectId: "p-ms", title: "Duplicate foundation", plannedStart: "2026-01-01", plannedEnd: "2026-01-10", updates: [] }
+    ]
+  });
+  await page.getByRole("button", { name: /Schedule/ }).click();
+  await page.locator('[data-ms-update="ms-duplicate"]').first().click();
+  await page.locator("#ms-percent").fill("25");
+  await page.locator("#ms-date").fill("2026-01-05");
+  await page.locator("#ms-update button[type=submit]").click();
+  const updates = await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+    return c.projectMilestones.map(x => x.updates.length);
+  });
+  expect(updates).toEqual([0, 0]);
+});
+
+test("blocks delivery-control records with a milestone from another project", async ({ page }) => {
+  await seedWorkspace(page, {
+    projects: [
+      { id: "p-one", name: "Project one", status: "Active" },
+      { id: "p-two", name: "Project two", status: "Active" }
+    ],
+    projectMilestones: [
+      { id: "ms-two", projectId: "p-two", title: "Roof", plannedStart: "2026-01-01", plannedEnd: "2026-01-10", updates: [] }
+    ]
+  });
+  await page.getByRole("button", { name: /Schedule/ }).click();
+  await page.locator('[data-dc-tab="risks"]').click();
+  await page.locator("#dc-project").selectOption("p-one");
+  await page.evaluate(() => {
+    const m = document.getElementById("dc-milestone");
+    m.add(new Option("Roof (tampered)", "ms-two"));
+    m.value = "ms-two";
+  });
+  await page.locator("#dc-title").fill("Cross-project risk");
+  await page.locator("#dc-risk button[type=submit]").click();
+  const risks = await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+    return c.projectRisks || [];
+  });
+  expect(risks).toHaveLength(0);
+});
 });
