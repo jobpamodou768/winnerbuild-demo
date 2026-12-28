@@ -338,3 +338,12 @@ The absence of edit/delete controls protects references by making these master r
 - Reconciliation assessments continue to use the shared Finance integrity service and identify stale/legacy periods. The Finance source module and transaction registers were not modified.
 - Added Playwright scenarios 54 and 55 for broken reversal linkage and a malformed cash transaction register. Both assert withholding and source preservation where applicable. Scenarios are authored only; no browser execution was performed.
 - Reports, Finance, shared Finance integrity and test files passed syntax-only parsing. No CI, deployment, merge or billing-dependent workflow was performed.
+
+## Reconciliation-period identity and overlap audit
+
+- The shared Finance integrity service now validates saved reconciliation registers for malformed rows, missing or duplicate IDs, invalid date ranges, invalid version numbers, duplicate version numbers within a date range, and invalid supersedes links.
+- Latest-version selection is deterministic for each exact date range. Distinct saved periods are checked for inclusive date overlap; overlapping ranges are treated as ambiguous rather than counted as independent reconciliations.
+- Reports surfaces period-integrity issues and withholds compared and not-yet-compared cash summaries whenever the reconciliation register is invalid. This avoids presenting an overlapping or ambiguous period set as a complete comparison.
+- Finance's existing creation flow already blocks partial overlap for newly created periods and allows a new version only for an exact date-range match. Finance UI/source file was not modified in this batch.
+- Added Playwright scenarios 56 and 57 for overlapping periods and duplicate IDs/invalid dates. Scenarios are authored only and have not been executed in a browser.
+- Shared Finance integrity, Reports and test files passed syntax-only parsing. No browser execution, CI, deployment, merge or billing-dependent workflow was performed.
