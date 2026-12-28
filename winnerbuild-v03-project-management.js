@@ -125,6 +125,17 @@
     const obligations=linked("financeObligations");unique("Finance obligations",obligations);obligations.filter(x=>x.status==="Open").forEach(x=>issues.push("Open finance obligation remains: "+(x.title||x.id)+" ("+x.kind+")."));
     const invoices=linked("supplierInvoices");unique("Supplier invoices",invoices);
     const invoiceAllocations=rows("supplierInvoiceAllocations"),credits=rows("supplierCreditNotes"),cash=rows("cashTransactions");
+    const returns=linked("supplierReturns");unique("Supplier returns",returns);
+    const replacements=rows("supplierReplacements");
+    returns.forEach(r=>{
+      const po=rows("purchaseOrders").filter(o=>o&&o.id===r.orderId);
+      const qty=Number(r.quantity),price=po.length===1?Number(po[0].unitPrice):NaN;
+      if(po.length!==1||!Number.isFinite(qty)||qty<=0||!Number.isFinite(price)||price<=0){issues.push("Supplier return "+(r.number||r.id)+" has an invalid purchase-order or value reference.");return;}
+      const accepted=replacements.filter(x=>x&&x.supplierReturnId===r.id).reduce((n,x)=>n+Number(x.acceptedQuantity??x.quantity??0),0);
+      const credited=credits.filter(x=>x&&x.supplierReturnId===r.id&&(!x.approvalStatus||x.approvalStatus==="Approved")).reduce((n,x)=>n+Math.round(Number(x.amount||0)*100),0);
+      const value=Math.round(qty*price*100),resolved=Math.round(accepted*price*100)+credited;
+      if(!Number.isFinite(accepted)||!Number.isFinite(credited)||resolved+1<value)issues.push("Supplier return remains unresolved: "+(r.number||r.id)+" (replacement or approved credit still outstanding).");
+    });
     invoices.forEach(inv=>{
       const invPayments=invoiceAllocations.filter(a=>a&&a.invoiceId===inv.id);
       let paid=0,invalidPayment=false;
@@ -141,7 +152,7 @@
       const invoiced=Math.round(invoices.filter(i=>i.orderId===o.id).reduce((n,i)=>n+Number(i.amount||0),0)*100);
       if(!Number.isFinite(expected)||!Number.isFinite(invoiced)||invoiced+1>expected)issues.push("Purchase order "+(o.number||o.id)+" has accepted deliveries not fully matched to supplier invoices.");
     });
-    const assignments=linked("assignments");unique("Workforce assignments",assignments);
+    const assignments=linked("assignments");unique("Workforce assignments",assignments);assignments.filter(x=>x.status==="Active").forEach(x=>issues.push("Workforce assignment remains active: "+(x.role||x.id)+"."));
     const workers=new Set(assignments.filter(x=>x.status==="Active").map(x=>String(x.workerId||"")).filter(Boolean));
     if(workers.size){const pay=rows("payRecords");unique("Workforce pay records",pay);pay.filter(x=>workers.has(String(x.workerId||""))&&x.kind==="Amount due"&&x.status!=="Paid").forEach(x=>issues.push("Unpaid or unconfirmed worker amount due exists for an active project assignee ("+(x.date||"date not recorded")+")."));}
     return [...new Set(issues)];
