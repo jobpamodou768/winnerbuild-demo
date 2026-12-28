@@ -49,9 +49,12 @@ function validAssetData(){
   eventIds.add(e.id);lastEventDate.set(e.assetId,e.date);
  }
  for(const a of assets()){
-  const history=events().filter(x=>x.assetId===a.id),registration=history.find(e=>e.type==="Condition update"&&String(e.details||"").startsWith("Asset registered from accepted delivery receipt "));
+  const history=events().filter(x=>x.assetId===a.id),registrations=history.filter(e=>e.type==="Condition update"&&String(e.details||"").startsWith("Asset registered from accepted delivery receipt ")),registration=registrations[0];
+  if(a.created&&(registrations.length!==1||history[0]!==registration||registration.date!==a.registeredDate||!registration.condition))return "A newly registered asset must have exactly one valid registration event as the first entry in its history. Reconcile the asset event history before continuing.";
   const legacyInitialCondition=registration&&String(registration.details||"").match(/initial condition (New|Good|Fair|Needs repair|Out of service)\./)?.[1];
   const initialCondition=registration?.condition||legacyInitialCondition||a.condition;
+  const conditionEvents=history.filter(e=>e.condition);
+  if(conditionEvents.length&&a.condition!==conditionEvents[conditionEvents.length-1].condition)return "An asset's saved condition does not match its latest condition event. Reconcile the asset event history before continuing.";
   let replayStatus=initialCondition==="Out of service"?"Under maintenance":"Active";
   for(const e of history){
    if(e.condition&&![ "New","Good","Fair","Needs repair","Out of service" ].includes(e.condition))return "An asset event contains an invalid condition value. Reconcile the event history before continuing.";
