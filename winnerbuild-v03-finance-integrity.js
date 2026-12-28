@@ -8,6 +8,7 @@ const validDate=s=>{
  return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s;
 };
 const cents=n=>Math.round(Number(n)*100);
+const validCentsAmount=(n,allowZero=false)=>{if(n===null||n===undefined||n==="")return false;const value=Number(n),rounded=cents(value);return Number.isFinite(value)&&Number.isSafeInteger(rounded)&&(allowZero?rounded>=0:rounded>0)&&Math.abs(value*100-rounded)<=1e-7;};
 function validateCash(rows){
  const issues=[],ids=new Map(),byId=new Map();
  rows.forEach((x,i)=>{
@@ -16,8 +17,7 @@ function validateCash(rows){
   if(!id)issues.push("A cash transaction is missing its identifier.");
   else{ids.set(id,(ids.get(id)||0)+1);byId.set(id,x);}
   if(!["Received","Paid"].includes(x.direction))issues.push("Cash transaction "+(id||i+1)+" has an invalid direction.");
-  const amountCents=cents(x.amount);
-  if(!Number.isSafeInteger(amountCents)||amountCents<=0||Math.abs(Number(x.amount)*100-amountCents)>1e-7)issues.push("Cash transaction "+(id||i+1)+" has an invalid amount; use a positive amount in whole cents.");
+  if(!validCentsAmount(x.amount))issues.push("Cash transaction "+(id||i+1)+" has an invalid amount; use a positive amount in whole cents.");
   if(!validDate(x.date))issues.push("Cash transaction "+(id||i+1)+" has an invalid date.");
  });
  ids.forEach((count,id)=>{if(count!==1)issues.push("Duplicate cash transaction identifier: "+id+".");});
@@ -100,5 +100,5 @@ function build(rows,start,end,opening,closing){
   status:Math.abs(difference)<0.01?"Matched":"Difference found",
   transactionIds:snap.map(x=>x.id),transactionSnapshot:snap};
 }
-window.WBFinanceIntegrity={validDate,validateCash,effectiveCash,assess,latestPeriods,build};
+window.WBFinanceIntegrity={validDate,validCentsAmount,validateCash,effectiveCash,assess,latestPeriods,build};
 })();
