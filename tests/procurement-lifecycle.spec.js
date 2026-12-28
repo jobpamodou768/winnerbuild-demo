@@ -1005,4 +1005,53 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await expect(page.getByText(/Available quantity: Reconciliation required bag/)).toBeVisible();
   });
 
+
+  test("blocks estimate procurement approval when a technical source identifier is duplicated", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      delete c.estimates[0].procurementApprovedAt;
+      c.estimates[0].status = "Ready for review";
+      c.technicalRecords.push({ ...c.technicalRecords[0] });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.evaluate(() => window.showPanel("estimates"));
+    await page.locator('#wbEstimateList [data-act="view"]').click();
+    let alertMessage = "";
+    page.once("dialog", async dialog => {
+      alertMessage = dialog.message();
+      await dialog.accept();
+    });
+    await page.locator('#wbEstimateDetail [data-act="approve-procurement"]').click();
+    expect(alertMessage).toContain("no longer accepted or have an outdated drawing source");
+    const approvedAt = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.estimates[0].procurementApprovedAt || "";
+    });
+    expect(approvedAt).toBe("");
+  });
+
+  test("does not delete a technical register record when its identifier is duplicated", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.technicalRecords.push({ ...c.technicalRecords[0] });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.evaluate(() => window.showPanel("technical"));
+    await expect(page.locator("#wbTechList .wb-tech-record")).toHaveCount(2);
+    await page.locator('#wbTechList [data-tech-act="delete"]').first().click();
+    const recordCount = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.technicalRecords.filter(x => x.id === "tech-1").length;
+    });
+    expect(recordCount).toBe(2);
+  });
+
 });
