@@ -588,4 +588,52 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
   });
 
 
+
+  test("fails closed when a newly registered asset has no registration event", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.equipmentAssets = [{
+        id: "asset-missing-registration", tag: "WB-MISSING-REG-001",
+        itemId: "eq-1", orderId: "po-eq", receiptId: "grn-eq",
+        registeredDate: "2026-12-03", created: "2026-12-03T10:00:00.000Z",
+        ownership: "Owned", condition: "Good", status: "Active", location: "Main yard"
+      }];
+      c.equipmentAssetEvents = [];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="asset-register"]').click();
+    await expect(page.locator(".inv-warning")).toContainText("exactly one valid registration event");
+    await expect(page.locator("#asset-register-form button[type=submit]")).toBeDisabled();
+  });
+
+  test("fails closed when saved asset condition conflicts with its latest condition event", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.equipmentAssets = [{
+        id: "asset-condition-conflict", tag: "WB-CONDITION-CONFLICT-001",
+        itemId: "eq-1", orderId: "po-eq", receiptId: "grn-eq",
+        registeredDate: "2026-12-03", created: "2026-12-03T10:00:00.000Z",
+        ownership: "Owned", condition: "Fair", status: "Active", location: "Main yard"
+      }];
+      c.equipmentAssetEvents = [{
+        id: "event-condition-registration", assetId: "asset-condition-conflict",
+        type: "Condition update", date: "2026-12-03",
+        details: "Asset registered from accepted delivery receipt GRN-EQ-001; initial condition Good.",
+        condition: "Good"
+      }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="asset-register"]').click();
+    await expect(page.locator(".inv-warning")).toContainText("saved condition does not match its latest condition event");
+    await expect(page.locator("#asset-event-form button[type=submit]")).toBeDisabled();
+  });
+
 });
