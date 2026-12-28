@@ -119,7 +119,9 @@ The absence of edit/delete controls protects references by making these master r
 8. Delivery-control records are blocked when a milestone belongs to another project.
 9. Progress updates are blocked when the milestone points to a missing project.
 10. A missing active company ID does not fall back to another company's workspace.
-11. Duplicate company IDs pause workspace access.\n12. Equipment asset operations are blocked when accepted-receipt and upstream references are missing.\n13. Equipment asset operations are blocked when a newly registered asset has lost its original registration event.
+11. Duplicate company IDs pause workspace access.
+12. Equipment asset operations are blocked when accepted-receipt and upstream references are missing.
+13. Equipment asset operations are blocked when a newly registered asset has lost its original registration event.
 14. Delivery receipt creation is blocked when an open purchase order has a missing supplier reference.
 15. Delivery receipt creation is blocked when an open purchase order has a missing inventory item reference.
 16. A new delivery is blocked when an existing receipt's supplier disagrees with its purchase order.
@@ -136,5 +138,6 @@ The absence of edit/delete controls protects references by making these master r
 ## Remaining audit work
 
 - Review every module's edit/update paths for stable IDs and dependent snapshots, especially supplier/item/worker references.
-- Add targeted procurement regression coverage for missing supplier/item references and receipt/order mismatches. (Added: three scenarios; runtime execution remains pending.)\n- Keep the current JSON export clearly labelled as an all-workspace local demo export. Do not add import or imply company-scoped backup/restore until owner permissions, scope selection, validation, conflict handling and audit behaviour are designed and tested.
+- Procurement regression coverage for missing supplier/item references and a receipt/order supplier mismatch has been added; browser execution remains pending.
+- Keep the current JSON export clearly labelled as an all-workspace local demo export. Do not add import or imply company-scoped backup/restore until owner permissions, scope selection, validation, conflict handling and audit behaviour are designed and tested.
 - Keep destructive actions fail-closed; prefer status transitions or retained history for records with operational or financial dependencies.
