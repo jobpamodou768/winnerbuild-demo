@@ -526,4 +526,95 @@ test("blocks technical quantity creation when existing technical record IDs are 
   expect(result.after).toBe(result.before);
 });
 
+
+  test("blocks starter-plan saves when the selected project ID is duplicated", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [
+        { id: "duplicate-design-project", name: "Project One" },
+        { id: "duplicate-design-project", name: "Project Two" }
+      ],
+      buildingDesigns: []
+    });
+    await page.locator('[data-panel="drawings"]').click();
+    await page.locator("#wbcsSaveRooms").click();
+    await expect(page.locator("#wbcsStatus")).toContainText("Project IDs are missing or duplicated");
+    const result = await page.evaluate(() => window.company().buildingDesigns || []);
+    expect(result).toHaveLength(0);
+  });
+
+  test("blocks starter-plan saves when building-design IDs are duplicated", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [
+        { id: "design-p1", name: "Project One" },
+        { id: "design-p2", name: "Project Two" }
+      ],
+      buildingDesigns: [
+        { id: "duplicate-design-id", projectId: "design-p1", revision: 1 },
+        { id: "duplicate-design-id", projectId: "design-p2", revision: 1 }
+      ]
+    });
+    await page.locator('[data-panel="drawings"]').click();
+    await page.locator("#wbcsSaveRooms").click();
+    await expect(page.locator("#wbcsStatus")).toContainText("Building-design IDs are duplicated");
+    const result = await page.evaluate(() => window.company().buildingDesigns);
+    expect(result).toHaveLength(2);
+    expect(result.map(x => x.id)).toEqual(["duplicate-design-id", "duplicate-design-id"]);
+  });
+
+  test("blocks starter-plan generation when a drawing number is duplicated within a saved design revision", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "sheet-p1", name: "Sheet integrity project" }],
+      buildingDesigns: [],
+      drawingSheets: [
+        { id: "sheet-existing-1", projectId: "sheet-p1", designId: "WBD-sheet-p1", designRevision: 1, drawingNo: "A-101", status: "Issued" },
+        { id: "sheet-existing-2", projectId: "sheet-p1", designId: "WBD-sheet-p1", designRevision: 1, drawingNo: "A-101", status: "Issued" }
+      ]
+    });
+    await page.locator('[data-panel="drawings"]').click();
+    page.once("dialog", dialog => dialog.accept());
+    await page.locator("#wbcsGenerate").click();
+    await expect(page.locator("#wbcsStatus")).toContainText("drawing number is duplicated");
+    const result = await page.evaluate(() => window.company().drawingSheets);
+    expect(result).toHaveLength(2);
+    expect(result.every(x => x.status === "Issued")).toBeTruthy();
+  });
+
+  test("creates a new starter-plan revision when site inputs change and preserves prior technical quantity snapshots", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "revision-p1", name: "Revision integrity project" }],
+      buildingDesigns: [],
+      drawingSheets: [],
+      technicalRecords: [{
+        id: "technical-snapshot-r1", projectId: "revision-p1", description: "Previously verified concrete quantity",
+        quantity: 12, unit: "m³", sourceType: "Designer-supplied schedule",
+        sourceRef: "STRUCT-R1-SNAPSHOT", revision: "R1", method: "Original verified source snapshot"
+      }]
+    });
+    await page.locator('[data-panel="drawings"]').click();
+    page.once("dialog", dialog => dialog.accept());
+    await page.locator("#wbcsGenerate").click();
+    await expect(page.locator("#wbcsStatus")).toContainText("Coordinated package saved");
+    await page.locator("#wbcsSiteAddress").fill("Confirmed demo site reference");
+    page.once("dialog", dialog => dialog.accept());
+    await page.locator("#wbcsGenerate").click();
+    await expect(page.locator("#wbcsStatus")).toContainText("design revision R2");
+    const result = await page.evaluate(() => {
+      const c = window.company();
+      return {
+        designRevision: c.buildingDesigns.find(x => x.projectId === "revision-p1").revision,
+        activeRevisions: [...new Set(c.drawingSheets.filter(x => x.projectId === "revision-p1" && x.designId).map(x => x.designRevision))],
+        supersededCount: c.drawingSheets.filter(x => x.projectId === "revision-p1" && x.status === "Superseded").length,
+        technical: c.technicalRecords.find(x => x.id === "technical-snapshot-r1")
+      };
+    });
+    expect(result.designRevision).toBe(2);
+    expect(result.activeRevisions).toEqual([1, 2]);
+    expect(result.supersededCount).toBeGreaterThan(0);
+    expect(result.technical).toMatchObject({
+      id: "technical-snapshot-r1", quantity: 12, unit: "m³",
+      sourceRef: "STRUCT-R1-SNAPSHOT", revision: "R1",
+      method: "Original verified source snapshot"
+    });
+  });
+
 });
