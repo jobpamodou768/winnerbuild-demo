@@ -13,8 +13,8 @@
   const data=()=>{const c=company();if(!Array.isArray(c.clients))c.clients=[];if(!Array.isArray(c.contracts))c.contracts=[];return c;};
   const clients=()=>data().clients, contracts=()=>data().contracts;
   const id=()=> "cc-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,6);
-  const getClient=x=>clients().find(c=>String(c.id)===String(x));
-  const getContract=x=>contracts().find(c=>String(c.id)===String(x));
+  const getClient=x=>{const rows=clients().filter(c=>String(c.id)===String(x));return rows.length===1?rows[0]:null;};
+  const getContract=x=>{const rows=contracts().filter(c=>String(c.id)===String(x));return rows.length===1?rows[0]:null;};
   const projects=()=>company().projects||[];
   const projectName=x=>projects().find(p=>String(p.id)===String(x))?.name||"Project not linked";
   const clientName=x=>getClient(x)?.name||"Client record unavailable";
