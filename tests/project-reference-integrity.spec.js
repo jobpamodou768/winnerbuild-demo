@@ -338,4 +338,94 @@ test("blocks equipment operations when a newly registered asset has lost its reg
   expect(preserved).toEqual({ assets: 1, events: 0 });
 });
 
+
+test("blocks delivery receipt when an open purchase order has a missing supplier reference", async ({ page }) => {
+  await seedWorkspace(page, {
+    suppliers: [],
+    inventoryItems: [{ id: "item-valid", name: "Cement", kind: "Material", unit: "bag" }],
+    purchaseOrders: [{ id: "po-missing-supplier", number: "PO-MISSING-SUPPLIER", supplierId: "supplier-missing", itemId: "item-valid", projectId: "p1", quantity: 5, received: 0, unitPrice: 100, date: "2026-01-01", status: "Ordered", estimateId: "estimate-missing", estimateLineIndex: 0 }]
+  });
+  await page.getByRole("button", { name: /Procurement/ }).click();
+  await page.locator('[data-pr-tab="receipts"]').click();
+  await page.locator("#pr-r-order").selectOption("po-missing-supplier");
+  await page.locator("#pr-r-quantity").fill("1");
+  await page.locator("#pr-r-rejected").fill("0");
+  await page.locator("#pr-r-date").fill("2026-01-02");
+  await page.locator("#pr-receipt-form button[type=submit]").click();
+  await expect(page.locator("#pr-error")).toContainText("saved supplier, material");
+  const result = await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany);
+    return { receipts: c.deliveries || [], received: c.purchaseOrders[0].received };
+  });
+  expect(result.receipts).toHaveLength(0);
+  expect(result.received).toBe(0);
+});
+
+test("blocks delivery receipt when an open purchase order has a missing inventory item reference", async ({ page }) => {
+  await seedWorkspace(page, {
+    suppliers: [{ id: "supplier-valid", name: "Demo supplier" }],
+    inventoryItems: [],
+    purchaseOrders: [{ id: "po-missing-item", number: "PO-MISSING-ITEM", supplierId: "supplier-valid", itemId: "item-missing", projectId: "p1", quantity: 5, received: 0, unitPrice: 100, date: "2026-01-01", status: "Ordered", estimateId: "estimate-missing", estimateLineIndex: 0 }]
+  });
+  await page.getByRole("button", { name: /Procurement/ }).click();
+  await page.locator('[data-pr-tab="receipts"]').click();
+  await page.locator("#pr-r-order").selectOption("po-missing-item");
+  await page.locator("#pr-r-quantity").fill("1");
+  await page.locator("#pr-r-rejected").fill("0");
+  await page.locator("#pr-r-date").fill("2026-01-02");
+  await page.locator("#pr-receipt-form button[type=submit]").click();
+  await expect(page.locator("#pr-error")).toContainText("saved supplier, material");
+  const result = await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany);
+    return { receipts: c.deliveries || [], received: c.purchaseOrders[0].received };
+  });
+  expect(result.receipts).toHaveLength(0);
+  expect(result.received).toBe(0);
+});
+
+test("blocks a new delivery when an existing receipt disagrees with its purchase order supplier", async ({ page }) => {
+  await seedWorkspace(page, {
+    suppliers: [{ id: "supplier-po", name: "Purchase order supplier" }, { id: "supplier-other", name: "Different supplier" }],
+    inventoryItems: [{ id: "cement-item", name: "Cement", kind: "Material", unit: "bag" }],
+    estimates: [{
+      id: "estimate-proc", title: "Approved cement estimate", status: "Ready for review", procurementApprovedAt: "2026-01-01T00:00:00.000Z",
+      items: [{ description: "Cement", qty: 10, unit: "bag", sourceId: "tech-proc", sourceProjectId: "p1", sourceRef: "TECH-1", sourceRevision: "1" }]
+    }],
+    technicalRecords: [{ id: "tech-proc", projectId: "p1", sourceRef: "TECH-1", revision: "1", quantity: 10, unit: "bag", estimateReviewStatus: "Accepted" }],
+    purchaseOrders: [{
+      id: "po-receipt-mismatch", number: "PO-RECEIPT-MISMATCH", supplierId: "supplier-po", itemId: "cement-item", projectId: "p1",
+      quantity: 5, received: 1, unitPrice: 100, date: "2026-01-01", status: "Partially received",
+      estimateId: "estimate-proc", estimateLineIndex: 0, technicalSourceId: "tech-proc", technicalSourceRevision: "1", technicalSourceRef: "TECH-1"
+    }],
+    deliveries: [{
+      id: "receipt-supplier-mismatch", number: "GRN-MISMATCH", orderId: "po-receipt-mismatch", supplierId: "supplier-other",
+      itemId: "cement-item", projectId: "p1", estimateId: "estimate-proc", estimateLineIndex: 0, technicalSourceId: "tech-proc",
+      technicalSourceRevision: "1", technicalSourceRef: "TECH-1", orderedQuantity: 5, acceptedQuantity: 1, rejectedQuantity: 0,
+      quantity: 1, date: "2026-01-02", condition: "Accepted"
+    }],
+    stockMovements: [{
+      id: "movement-mismatch", itemId: "cement-item", quantity: 1, type: "Delivery receipt", date: "2026-01-02", projectId: "p1",
+      orderId: "po-receipt-mismatch", receiptId: "receipt-supplier-mismatch", receiptNumber: "GRN-MISMATCH",
+      estimateId: "estimate-proc", estimateLineIndex: 0, technicalSourceId: "tech-proc", technicalSourceRevision: "1", technicalSourceRef: "TECH-1"
+    }]
+  });
+  await page.getByRole("button", { name: /Procurement/ }).click();
+  await page.locator('[data-pr-tab="receipts"]').click();
+  await page.locator("#pr-r-order").selectOption("po-receipt-mismatch");
+  await page.locator("#pr-r-quantity").fill("1");
+  await page.locator("#pr-r-rejected").fill("0");
+  await page.locator("#pr-r-date").fill("2026-01-03");
+  await page.locator("#pr-receipt-form button[type=submit]").click();
+  await expect(page.locator("#pr-error")).toContainText("do not reconcile");
+  const result = await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany);
+    return { receipts: c.deliveries.length, received: c.purchaseOrders[0].received };
+  });
+  expect(result.receipts).toBe(1);
+  expect(result.received).toBe(1);
+});
+
 });
