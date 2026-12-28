@@ -81,7 +81,7 @@ window.WBSyncGeneratedDrawingSheets=function(sheets){
  if(typeof window.save==="function")window.save();
  render();
 };
-window.WBGetDrawingRevisions=function(projectId){return all().filter(d=>d.projectId===projectId&&d.status!=="Superseded").map(d=>({id:d.id,drawingNo:d.drawingNo,revision:d.revision,title:d.title,discipline:d.discipline,status:d.status}));};
+window.WBGetDrawingRevisions=function(projectId){const rows=all();return rows.filter(d=>d&&d.projectId===projectId&&d.status!=="Superseded"&&d.id&&rows.filter(x=>x&&x.id===d.id).length===1&&rows.filter(x=>x&&x.projectId===d.projectId&&String(x.drawingNo||"").toLowerCase()===String(d.drawingNo||"").toLowerCase()&&String(x.revision||"").toLowerCase()===String(d.revision||"").toLowerCase()).length===1).map(d=>({id:d.id,drawingNo:d.drawingNo,revision:d.revision,title:d.title,discipline:d.discipline,status:d.status}));};
 const oldShow=window.showPanel;window.showPanel=function(name){oldShow(name);if(name==="drawings")render();};
 const oldRender=window.render;window.render=function(){oldRender();render();};
 render();
