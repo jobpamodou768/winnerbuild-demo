@@ -108,6 +108,25 @@
     return [...new Set(found)];
   }
 
+  function projectClosureIssues(id) {
+    const ws=company(),issues=[];
+    const rows=(key)=>{const value=ws[key];if(value===undefined||value===null)return [];if(!Array.isArray(value)){issues.push(key+" register is invalid; reconcile it before closing the project.");return [];}return value;};
+    const linked=(key)=>rows(key).filter(x=>x&&String(x.projectId||x.sourceProjectId||"")===String(id));
+    const unique=(key,items)=>{if(items.some(x=>!x.id)||new Set(items.map(x=>x.id)).size!==items.length)issues.push(key+" contains missing or duplicate record IDs.");};
+    const milestones=linked("milestones");unique("Milestones",milestones);
+    milestones.forEach(m=>{const updates=Array.isArray(m.updates)?m.updates:[];const latest=updates.slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))).slice(-1)[0];if(!latest||!Number.isFinite(Number(latest.percent))||Number(latest.percent)<100)issues.push("Milestone "+(m.title||m.id)+" is not recorded as 100% complete.");});
+    const risks=linked("projectRisks");unique("Risks",risks);risks.filter(x=>!["Closed","Resolved"].includes(x.status)).forEach(x=>issues.push("Risk remains open: "+(x.title||x.id)+"."));
+    const delays=linked("projectDelays");unique("Delay events",delays);delays.filter(x=>x.status!=="Closed").forEach(x=>issues.push("Delay event remains open: "+(x.cause||x.id)+"."));
+    const variations=linked("projectVariations");unique("Variations",variations);variations.filter(x=>["Draft","Submitted"].includes(x.status)).forEach(x=>issues.push("Variation awaits a decision: "+(x.title||x.id)+"."));
+    const recoveries=linked("recoveryPlans");unique("Recovery plans",recoveries);recoveries.filter(x=>!["Completed","Closed","Cancelled"].includes(x.status)).forEach(x=>issues.push("Recovery plan is not closed: "+(x.title||x.id)+"."));
+    const orders=linked("purchaseOrders");unique("Purchase orders",orders);orders.filter(x=>!["Cancelled","Closed","Received"].includes(x.status)).forEach(x=>issues.push("Purchase order remains unfulfilled: "+(x.number||x.id)+"."));
+    const allocations=linked("equipmentAllocations");unique("Equipment allocations",allocations);allocations.filter(x=>!x.returned).forEach(x=>issues.push("Equipment remains allocated: "+(x.id||"unknown allocation")+"."));
+    const contracts=linked("contracts");unique("Contracts",contracts);contracts.filter(x=>["Signed","Active"].includes(x.status)).forEach(x=>issues.push("Contract still has an active contractual status: "+(x.title||x.id)+"."));
+    const assignments=linked("assignments");unique("Workforce assignments",assignments);
+    const workers=new Set(assignments.filter(x=>x.status==="Active").map(x=>String(x.workerId||"")).filter(Boolean));
+    if(workers.size){const pay=rows("payRecords");unique("Workforce pay records",pay);pay.filter(x=>workers.has(String(x.workerId||""))&&x.kind==="Amount due"&&x.status!=="Paid").forEach(x=>issues.push("Unpaid or unconfirmed worker amount due exists for an active project assignee ("+(x.date||"date not recorded")+")."));}
+    return [...new Set(issues)];
+  }
   function deleteProject(id) {
     const matches = (company().projects || []).filter(item => String(item.id) === String(id));
     if (matches.length !== 1) {
@@ -205,7 +224,15 @@
     p.location = document.getElementById("pLocation").value.trim();
     p.value = Number(document.getElementById("pValue").value || 0);
     p.date = document.getElementById("pDate").value;
-    p.status = document.getElementById("pStatus").value;
+    const nextStatus = document.getElementById("pStatus").value;
+    if (nextStatus === "Completed" && p.status !== "Completed") {
+      const issues = projectClosureIssues(p.id);
+      if (issues.length) {
+        alert("Project closeout is blocked. Resolve or formally review these items first:\n\n" + issues.slice(0,12).map((x,i)=>(i+1)+". "+x).join("\n") + (issues.length>12?"\n…and "+(issues.length-12)+" more item(s).":"") + "\n\nThis local check does not verify supplier invoices, client receipts or all financial settlement records.");
+        return;
+      }
+    }
+    p.status = nextStatus;
     p.notes = document.getElementById("pNotes").value.trim();
     editingProjectId = null;
     save();
