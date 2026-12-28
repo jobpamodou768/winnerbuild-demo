@@ -636,4 +636,28 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await expect(page.locator("#asset-event-form button[type=submit]")).toBeDisabled();
   });
 
+
+  test("fails closed when an invoice-linked asset is changed to non-Owned without a valid acquisition cost", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.locator("#asset-receipt").selectOption("grn-eq");
+    await page.locator("#asset-count").fill("1");
+    await page.locator("#asset-tags").fill("WB-MIX-INVOICE-001");
+    await page.locator("#asset-invoice").selectOption("inv-eq");
+    await page.locator("#asset-cost").fill("25000");
+    await page.locator("#asset-location").fill("Main equipment yard");
+    await page.locator("#asset-register-form button[type=submit]").click();
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.equipmentAssets[0].ownership = "Leased";
+      c.equipmentAssets[0].acquisitionCost = null;
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="asset-register"]').click();
+    await expect(page.locator(".inv-warning")).toContainText("invalid ID, tag, equipment item, accepted receipt");
+    await expect(page.locator("#asset-register-form button[type=submit]")).toBeDisabled();
+  });
+
 });
