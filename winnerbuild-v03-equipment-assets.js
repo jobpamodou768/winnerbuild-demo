@@ -24,6 +24,7 @@ function addTab(){
  const b=document.createElement("button");b.type="button";b.dataset.prTab="asset-register";b.textContent="Individual Asset Register";tabs.appendChild(b);
 }
 function validAssetData(){
+ const cashIssues=window.WBFinanceIntegrity.validateCash(cashTransactions());if(cashIssues.length)return "Cash reversal history is invalid: "+cashIssues[0];
  const ids=new Set(),tags=[],serials=[],unitsByReceipt=new Map();
  for(const a of assets()){
   const r=receipt(a.receiptId),o=r&&order(r.orderId),it=item(a.itemId),linkedInvoices=a.invoiceId?invoices().filter(i=>i.id===a.invoiceId&&i.orderId===a.orderId&&i.supplierId===o?.supplierId&&i.itemId===o?.itemId):[];
