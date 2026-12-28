@@ -539,4 +539,34 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     await expect(page.locator(".inv-warning")).toContainText("invalid supplier, order, date, reference, amount or accepted-delivery link");
   });
 
+
+  test("rounds the combined accepted delivery value once across partial receipts", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.purchaseOrders[0].quantity = 1;
+      c.purchaseOrders[0].unitPrice = 0.01;
+      c.purchaseOrders[0].received = 1;
+      c.deliveries = [
+        { id: "grn-half-a", number: "GRN-HALF-A", orderId: "po-1", itemId: "item-1",
+          supplierId: "sup-1", projectId: "p1", quantity: 0.5, acceptedQuantity: 0.5,
+          rejectedQuantity: 0, date: "2026-12-02", condition: "Accepted" },
+        { id: "grn-half-b", number: "GRN-HALF-B", orderId: "po-1", itemId: "item-1",
+          supplierId: "sup-1", projectId: "p1", quantity: 0.5, acceptedQuantity: 0.5,
+          rejectedQuantity: 0, date: "2026-12-03", condition: "Accepted" }
+      ];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await page.locator("#inv-order").selectOption("po-1");
+    await page.locator("#inv-reference").fill("INV-ROUNDING");
+    await page.locator("#inv-date").fill("2026-12-03");
+    await page.locator("#inv-amount").fill("0.02");
+    await page.locator("#inv-form button[type=submit]").click();
+    await expect(page.locator("#inv-error")).toContainText("exceeds the value of accepted deliveries");
+    await expect(page.getByText("INV-ROUNDING")).toHaveCount(0);
+  });
+
 });
