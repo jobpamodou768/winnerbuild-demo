@@ -1163,6 +1163,21 @@ test("reports malformed and duplicate closeout records separately from valid dec
     await expect(page.locator("#panel-reports")).toContainText("Drawing lifecycle project");
   });
 
+  test("duplicate reconciliation identities and invalid date ranges are surfaced and withheld", async ({ page }) => {
+    await seedWorkspace(page, {
+      cashTransactions: [{ id: "period-invalid-cash", direction: "Paid", amount: 75, date: "2026-12-05" }],
+      financeReconciliations: [
+        { id: "duplicate-period-id", startDate: "2026-12-01", endDate: "2026-12-05", version: 1, status: "Matched", transactionIds: ["period-invalid-cash"], transactionSnapshot: [{ id: "period-invalid-cash", direction: "Paid", amount: 7500, date: "2026-12-05", projectId: "" }] },
+        { id: "duplicate-period-id", startDate: "2026-12-06", endDate: "2026-12-03", version: 1, status: "Matched", transactionIds: [], transactionSnapshot: [] }
+      ]
+    });
+    await page.getByRole("button", { name: /Reports/ }).click();
+    await expect(page.locator("#panel-reports")).toContainText("Invalid reconciliation periods");
+    await expect(page.locator("#panel-reports")).toContainText("Duplicate reconciliation identifier");
+    await expect(page.locator("#panel-reports")).toContainText("invalid date range");
+    await expect(page.locator("#panel-reports")).toContainText("Withheld");
+  });
+
   test("overlapping reconciliation periods withhold compared and uncompared cash summaries", async ({ page }) => {
     await seedWorkspace(page, {
       cashTransactions: [{ id: "period-cash-1", direction: "Received", amount: 300, date: "2026-12-05" }],
