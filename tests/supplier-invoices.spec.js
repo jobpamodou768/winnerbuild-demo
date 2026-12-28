@@ -480,4 +480,49 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     await expect(page.locator("#inv-form button[type=submit]")).toBeDisabled();
   });
 
+  test("revalidates return and replacement compensation before approving a pending credit note", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierInvoices = [{
+        id: "inv-approval-guard", reference: "INV-APPROVAL-GUARD", supplierId: "sup-1",
+        orderId: "po-1", itemId: "item-1", invoiceDate: "2026-12-02", amount: 5000,
+        currency: "GMD"
+      }];
+      c.supplierReturns = [{
+        id: "return-approval-guard", number: "RET-APPROVAL-GUARD", receiptId: "grn-1",
+        receiptNumber: "GRN-0001", orderId: "po-1", itemId: "item-1",
+        supplierId: "sup-1", projectId: "p1", quantity: 1,
+        date: "2026-12-03", reason: "Returned bag"
+      }];
+      c.supplierCreditNotes = [{
+        id: "credit-approval-guard", invoiceId: "inv-approval-guard", supplierId: "sup-1",
+        supplierReturnId: "return-approval-guard", reference: "CN-APPROVAL-GUARD",
+        creditDate: "2026-12-04", amount: 500, currency: "GMD",
+        reason: "Credit for returned bag", approvalStatus: "Pending"
+      }];
+      c.supplierReplacements = [{
+        id: "replacement-approval-guard", number: "RPL-APPROVAL-GUARD",
+        supplierReturnId: "return-approval-guard", returnNumber: "RET-APPROVAL-GUARD",
+        orderId: "po-1", itemId: "item-1", supplierId: "sup-1",
+        deliveredQuantity: 1, acceptedQuantity: 1, rejectedQuantity: 0,
+        quantity: 1, date: "2026-12-05", notes: "Accepted replacement",
+        inspector: "Site Storekeeper"
+      }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    page.on("dialog", dialog => dialog.accept());
+    await page.getByRole("button", { name: "Approve" }).click();
+    const status = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.supplierCreditNotes[0].approvalStatus;
+    });
+    expect(status).toBe("Pending");
+  });
+
+
 });
