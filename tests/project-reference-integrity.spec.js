@@ -1163,6 +1163,19 @@ test("reports malformed and duplicate closeout records separately from valid dec
     await expect(page.locator("#panel-reports")).toContainText("Drawing lifecycle project");
   });
 
+  test("reconciliation evidence gaps are disclosed without claiming approval or bank verification", async ({ page }) => {
+    await seedWorkspace(page, {
+      cashTransactions: [{ id: "evidence-cash-1", direction: "Received", amount: 120, date: "2026-12-05" }],
+      financeAuditEvents: [{ id: "evidence-audit-1", action: "Completed reconciliation", recordType: "Reconciliation", recordId: "evidence-rec-1", detail: "Matched", at: "2026-12-06T10:00:00.000Z" }],
+      financeReconciliations: [{ id: "evidence-rec-1", startDate: "2026-12-01", endDate: "2026-12-10", version: 1, created: "2026-12-06T10:00:00.000Z", status: "Matched", transactionIds: ["evidence-cash-1"], transactionSnapshot: [{ id: "evidence-cash-1", direction: "Received", amount: 12000, date: "2026-12-05", projectId: "" }] }]
+    });
+    await page.getByRole("button", { name: /Reports/ }).click();
+    await expect(page.locator("#panel-reports")).toContainText("Reconciliation evidence gaps");
+    await expect(page.locator("#panel-reports")).toContainText("No accountable actor or approver");
+    await expect(page.locator("#panel-reports")).toContainText("No bank-statement evidence reference");
+    await expect(page.locator("#panel-reports")).toContainText("A matched calculation is not bank verification");
+  });
+
   test("duplicate reconciliation identities and invalid date ranges are surfaced and withheld", async ({ page }) => {
     await seedWorkspace(page, {
       cashTransactions: [{ id: "period-invalid-cash", direction: "Paid", amount: 75, date: "2026-12-05" }],
