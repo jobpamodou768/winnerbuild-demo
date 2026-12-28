@@ -44,7 +44,7 @@ function validHistory(){
  const cashIssues=window.WBFinanceIntegrity.validateCash(cash());if(cashIssues.length)return "Cash reversal history is invalid: "+cashIssues[0];
  const ids=new Set(), refs=new Set();
  for(const i of invoices()){
-  if(!i.id||ids.has(i.id)||!supplier(i.supplierId)||!order(i.orderId)||!validDate(i.invoiceDate)||i.invoiceDate<order(i.orderId).date||i.dueDate&&(!validDate(i.dueDate)||i.dueDate<i.invoiceDate)||!window.WBFinanceIntegrity.validCentsAmount(i.amount)||!String(i.reference||"").trim()||order(i.orderId).supplierId!==i.supplierId||order(i.orderId).itemId!==i.itemId||!Number.isFinite(acceptedForOrder(order(i.orderId))))return "An existing invoice has a duplicate ID or invalid supplier, order, date, reference, amount or accepted-delivery link.";
+  if(!i.id||ids.has(i.id)||!supplier(i.supplierId)||!order(i.orderId)||!validDate(i.invoiceDate)||i.invoiceDate<order(i.orderId).date||i.dueDate&&(!validDate(i.dueDate)||i.dueDate<i.invoiceDate)||!window.WBFinanceIntegrity.validCentsAmount(i.amount)||!String(i.reference||"").trim()||order(i.orderId).supplierId!==i.supplierId||order(i.orderId).itemId!==i.itemId||String(i.projectId||"")!==String(order(i.orderId).projectId||"")||!Number.isFinite(acceptedForOrder(order(i.orderId))))return "An existing invoice has a duplicate ID or invalid supplier, order, date, reference, amount or accepted-delivery link.";
   const key=i.supplierId+"|"+String(i.reference).trim().toLowerCase();if(refs.has(key))return "Duplicate supplier invoice references exist. Reconcile the invoice register before continuing.";ids.add(i.id);refs.add(key);
  }
  const creditIds=new Set(),creditRefs=new Set();
