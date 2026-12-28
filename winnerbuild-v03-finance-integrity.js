@@ -125,6 +125,28 @@ function validatePeriods(records){
  }
  return {ok:issues.length===0,issues:[...new Set(issues)],latest};
 }
+function assessEvidence(record,auditEvents){
+ const issues=[];
+ if(!record||typeof record!=="object"||Array.isArray(record))return {ok:false,issues:["Reconciliation record is malformed."],auditMatches:0,actorRecorded:false,statementEvidenceRecorded:false};
+ if(typeof record.id!=="string"||!record.id.trim())issues.push("Reconciliation identifier is missing.");
+ if(!validDate(record.startDate)||!validDate(record.endDate)||record.startDate>record.endDate)issues.push("Reconciliation date range is invalid.");
+ if(typeof record.created!=="string"||!/^\\d{4}-\\d{2}-\\d{2}T/.test(record.created)||!Number.isFinite(Date.parse(record.created)))issues.push("Reconciliation creation timestamp is missing or invalid.");
+ if(!["Matched","Difference found"].includes(record.status))issues.push("Reconciliation outcome is missing or invalid.");
+ if(!Array.isArray(record.transactionIds)||!Array.isArray(record.transactionSnapshot))issues.push("Reconciliation transaction evidence snapshot is missing.");
+ else{
+  const ids=record.transactionIds.map(String),snap=record.transactionSnapshot;
+  if(new Set(ids).size!==ids.length)issues.push("Reconciliation transaction identifiers are duplicated.");
+  const snapIds=snap.map(x=>x&&String(x.id));
+  if(snapIds.length!==ids.length||new Set(snapIds).size!==snapIds.length||ids.some(id=>!snapIds.includes(id)))issues.push("Reconciliation transaction ID list does not match its saved snapshot.");
+ }
+ const matches=Array.isArray(auditEvents)?auditEvents.filter(x=>x&&x.recordType==="Reconciliation"&&String(x.recordId||"")===String(record.id||"")&&x.action==="Completed reconciliation"&&typeof x.at==="string"&&Number.isFinite(Date.parse(x.at))):[];
+ if(matches.length!==1)issues.push(matches.length?"Reconciliation has duplicate completion audit events.":"Reconciliation completion audit event is missing.");
+ const actorRecorded=!!(record.createdBy||record.actorId||record.approvedBy);
+ const statementEvidenceRecorded=!!(record.statementEvidenceId||record.statementFileHash||record.statementReference);
+ if(!actorRecorded)issues.push("No accountable actor or approver is recorded in this local reconciliation record.");
+ if(!statementEvidenceRecorded)issues.push("No bank-statement evidence reference or file hash is recorded.");
+ return {ok:issues.length===0,issues,auditMatches:matches.length,actorRecorded,statementEvidenceRecorded};
+}
 function build(rows,start,end,opening,closing){
  const issues=validateCash(rows);
  if(issues.length)return {ok:false,issues};
@@ -139,5 +161,5 @@ function build(rows,start,end,opening,closing){
   status:Math.abs(difference)<0.01?"Matched":"Difference found",
   transactionIds:snap.map(x=>x.id),transactionSnapshot:snap};
 }
-window.WBFinanceIntegrity={validDate,validCentsValue,validCentsAmount,validateCash,effectiveCash,assess,latestPeriods,validatePeriods,build};
+window.WBFinanceIntegrity={validDate,validCentsValue,validCentsAmount,validateCash,effectiveCash,assess,assessEvidence,latestPeriods,validatePeriods,build};
 })();
