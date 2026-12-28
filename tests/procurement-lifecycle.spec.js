@@ -469,6 +469,55 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await expect(page.locator(".pr-item").filter({ hasText: "Cement" })).toContainText("NaN bag");
   });
 
+  test("reconciles replacement return number and accepted quantity against its source return", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierReturns = [{ id: "ret-meta", number: "RET-META", receiptId: "grn-1",
+        receiptNumber: "GRN-0001", orderId: "po-partial", itemId: "item-1",
+        supplierId: "sup-1", projectId: "p1", quantity: 1, date: "2026-12-03",
+        reason: "Replacement metadata test", inspector: "Storekeeper" }];
+      c.supplierReplacements = [{ id: "rpl-meta", number: "RPL-META",
+        supplierReturnId: "ret-meta", returnNumber: "RET-META", orderId: "po-partial",
+        itemId: "item-1", supplierId: "sup-1", deliveredQuantity: 1,
+        acceptedQuantity: 1, rejectedQuantity: 0, quantity: 1, date: "2026-12-04",
+        notes: "Replacement metadata test", inspector: "Storekeeper" }];
+      c.stockMovements.push(
+        { id: "ret-meta-move", itemId: "item-1", quantity: -1, type: "Supplier return",
+          date: "2026-12-03", projectId: "p1", orderId: "po-partial", receiptId: "grn-1",
+          receiptNumber: "GRN-0001", supplierReturnId: "ret-meta", returnNumber: "RET-META" },
+        { id: "rpl-meta-move", itemId: "item-1", quantity: 1, type: "Supplier replacement",
+          date: "2026-12-04", projectId: "p1", orderId: "po-partial", receiptId: "grn-1",
+          receiptNumber: "GRN-0001", returnNumber: "RET-META", supplierReturnId: "ret-meta",
+          supplierReplacementId: "rpl-meta", replacementNumber: "RPL-META" }
+      );
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierReplacements[0].returnNumber = "RET-WRONG";
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="inventory"]').click();
+    await expect(page.locator(".pr-item").filter({ hasText: "Cement" })).toContainText("Reconciliation required");
+
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierReplacements[0].returnNumber = "RET-META";
+      c.supplierReplacements[0].quantity = 0.5;
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="inventory"]').click();
+    await expect(page.locator(".pr-item").filter({ hasText: "Cement" })).toContainText("Reconciliation required");
+  });
+
   test("blocks stock totals when a replacement crosses its supplier or receipt chain", async ({ page }) => {
     await seedPartialOrder(page);
     await page.evaluate(() => {
