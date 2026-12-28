@@ -16,9 +16,11 @@ function table(title,heads,xs,row){return '<section class="card ri-card"><h2>'+t
 function render(){
  registerIssues.clear();
  const co=c(),p=Array.isArray(co.projects)?co.projects.filter((record,index)=>{const valid=!!record&&typeof record==="object"&&!Array.isArray(record);if(!valid)registerIssues.add("projects: invalid record at row "+(index+1));return valid;}):(co.projects==null?[]:(registerIssues.add("projects: register is not an array"),[])),e=arr("estimates"),cl=arr("clients"),ct=arr("contracts"),w=arr("workers"),as=arr("assignments"),att=arr("attendance"),pay=arr("payRecords"),sup=arr("suppliers"),items=arr("inventoryItems"),orders=arr("purchaseOrders"),del=arr("deliveries"),alloc=arr("assetAllocations"),moves=arr("stockMovements"),progress=arr("workProgressRecords"),milestones=arr("projectMilestones"),materialUse=moves.filter(x=>x.type==="Project consumption");
- const inventorySnapshot=window.WBGetInventoryControlSnapshot?window.WBGetInventoryControlSnapshot():[];
+ const inventoryRegisters=["inventoryItems","stockMovements","deliveries","purchaseOrders","suppliers","assetAllocations","supplierReturns","supplierReplacements","projects","estimates","technicalRecords"];
+ const inventoryInputsReady=inventoryRegisters.every(key=>Array.isArray(co[key]));
+ const inventorySnapshot=inventoryInputsReady&&window.WBGetInventoryControlSnapshot?window.WBGetInventoryControlSnapshot():[];
  const inventoryById=new Map(inventorySnapshot.map(x=>[String(x.itemId),x]));
- if(!window.WBGetInventoryControlSnapshot)registerIssues.add("Inventory integrity service is unavailable");
+ if(!inventoryInputsReady||!window.WBGetInventoryControlSnapshot)registerIssues.add("Inventory integrity service or source registers are unavailable");
  const stock=id=>{const x=inventoryById.get(String(id));return x&&x.status==="valid"?x.stock:NaN;};
  const held=id=>{const x=inventoryById.get(String(id));return x&&x.status==="valid"?x.allocated:NaN;};
  const low=items.filter(x=>x.kind==="Material"&&Number.isFinite(stock(x.id))&&stock(x.id)<=n(x.reorder));
