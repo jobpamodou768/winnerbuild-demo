@@ -1105,6 +1105,8 @@ test("reports malformed and duplicate closeout records separately from valid dec
   await expect(page.locator("#panel-reports")).toContainText("2");
   await expect(page.locator("#panel-reports")).toContainText("Review the local evidence register");
 
+  });
+
   test("reports malformed registers and ambiguous project budgets without changing source data", async ({ page }) => {
     await seedWorkspace(page, {
       projects: [{ id: "report-quality-p1", name: "Quality check project", status: "Active" }],
@@ -1145,6 +1147,26 @@ test("reports malformed and duplicate closeout records separately from valid dec
     await expect(page.locator("#panel-reports")).toContainText("Invalid work-progress records");
     const after = await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("winnerbuild_demo_v1")).companies[0]));
     expect(after).toBe(before);
+  });
+
+  test("purchase order value excludes draft and cancelled orders but retains issued and completed order history", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "report-order-p1", name: "Order lifecycle project", status: "Active" }],
+      suppliers: [{ id: "report-order-s1", name: "Demo supplier" }],
+      inventoryItems: [{ id: "report-order-i1", name: "Cement", kind: "Material", unit: "bags", reorder: 0 }],
+      purchaseOrders: [
+        { id: "report-order-draft", number: "PO-DRAFT", projectId: "report-order-p1", supplierId: "report-order-s1", itemId: "report-order-i1", date: "2026-12-01", quantity: 10, received: 0, unitPrice: 100, status: "Draft" },
+        { id: "report-order-cancelled", number: "PO-CANCEL", projectId: "report-order-p1", supplierId: "report-order-s1", itemId: "report-order-i1", date: "2026-12-02", quantity: 10, received: 0, unitPrice: 200, status: "Cancelled" },
+        { id: "report-order-issued", number: "PO-ISSUED", projectId: "report-order-p1", supplierId: "report-order-s1", itemId: "report-order-i1", date: "2026-12-03", quantity: 2, received: 0, unitPrice: 10, status: "Ordered" },
+        { id: "report-order-partial", number: "PO-PARTIAL", projectId: "report-order-p1", supplierId: "report-order-s1", itemId: "report-order-i1", date: "2026-12-04", quantity: 3, received: 1, unitPrice: 10, status: "Partially received" },
+        { id: "report-order-received", number: "PO-RECEIVED", projectId: "report-order-p1", supplierId: "report-order-s1", itemId: "report-order-i1", date: "2026-12-05", quantity: 3, received: 3, unitPrice: 10, status: "Received" },
+        { id: "report-order-closed", number: "PO-CLOSED", projectId: "report-order-p1", supplierId: "report-order-s1", itemId: "report-order-i1", date: "2026-12-06", quantity: 1, received: 1, unitPrice: 5, status: "Closed" }
+      ]
+    });
+    await page.getByRole("button", { name: /Reports/ }).click();
+    await expect(page.locator("#panel-reports")).toContainText("Purchase order value");
+    await expect(page.locator("#panel-reports")).toContainText("D55");
+    await expect(page.locator("#panel-reports")).toContainText("excludes drafts and cancelled orders");
   });
 
 });
