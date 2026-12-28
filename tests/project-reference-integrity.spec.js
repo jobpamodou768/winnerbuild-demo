@@ -885,4 +885,45 @@ test("blocks technical quantity creation when existing technical record IDs are 
     expect(status.drawings).toEqual([]);
   });
 
+  test("superseding a linked drawing flags its estimate and withdraws stored procurement approval", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "estimate-stale-p1", name: "Estimate stale-source project" }],
+      buildingDesigns: [{ id: "WBD-estimate-stale-p1", projectId: "estimate-stale-p1", revision: 2 }],
+      drawingSheets: [
+        { id: "estimate-stale-r1", projectId: "estimate-stale-p1", designId: "WBD-estimate-stale-p1", designRevision: 1, drawingNo: "A-101", revision: "R1", packageState: "Superseded", status: "Superseded" },
+        { id: "estimate-stale-r2", projectId: "estimate-stale-p1", designId: "WBD-estimate-stale-p1", designRevision: 2, drawingNo: "A-101", revision: "R2", packageState: "Generated", status: "Generated" }
+      ],
+      technicalRecords: [{
+        id: "estimate-stale-source", projectId: "estimate-stale-p1",
+        drawingId: "estimate-stale-r1", description: "Foundation excavation",
+        quantity: 12, unit: "m³", sourceRef: "A-101", revision: "R1",
+        estimateReviewStatus: "Accepted", estimateAcceptedAt: "2026-12-01T00:00:00.000Z"
+      }],
+      estimates: [{
+        id: "estimate-stale-approved", title: "Previously approved estimate",
+        status: "Ready for review", procurementApprovedAt: "2026-12-10T00:00:00.000Z",
+        procurementApprovalNote: "User-confirmed local demonstration approval",
+        sourceReviewRequired: false, items: [{
+          description: "Foundation excavation", qty: 12, unit: "m³", rate: 100, waste: 0,
+          sourceId: "estimate-stale-source", sourceProjectId: "estimate-stale-p1",
+          sourceRef: "A-101", sourceRevision: "R1",
+          sourceDrawingId: "estimate-stale-r1", sourceDrawingRevision: "R1"
+        }]
+      }]
+    });
+
+    await page.getByRole("button", { name: /Estimating/ }).click();
+    const estimate = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany);
+      return c.estimates.find(x => x.id === "estimate-stale-approved");
+    });
+    expect(estimate.sourceReviewRequired).toBe(true);
+    expect(estimate.sourceReviewReason).toContain("drawing revision");
+    expect(estimate.procurementApprovedAt).toBe("");
+    expect(estimate.procurementApprovalNote).toBe("");
+    await page.locator('[data-act="view"][data-id="estimate-stale-approved"]').click();
+    await expect(page.locator("#wbEstimateDetail")).toContainText("Procurement approval withdrawn");
+  });
+
 });
