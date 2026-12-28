@@ -821,4 +821,51 @@ test("blocks technical quantity creation when existing technical record IDs are 
     await expect(page.locator('[data-tech-act="estimate"][data-id="technical-accepted-r1"]')).toBeDisabled();
   });
 
+
+  test("drawing revision status distinguishes a valid empty register from an invalid one", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "drawing-status-empty", name: "No drawings yet" }],
+      buildingDesigns: [{ id: "WBD-drawing-status-empty", projectId: "drawing-status-empty", revision: 1 }],
+      drawingSheets: []
+    });
+    const status = await page.evaluate(() => window.WBGetDrawingRevisionStatus("drawing-status-empty"));
+    expect(status.status).toBe("empty");
+    expect(status.drawings).toEqual([]);
+    expect(status.error).toBe("");
+  });
+
+  test("drawing revision status reports corrupted drawing identity instead of an empty package", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "drawing-status-invalid", name: "Corrupt drawing register" }],
+      buildingDesigns: [{ id: "WBD-drawing-status-invalid", projectId: "drawing-status-invalid", revision: 1 }],
+      drawingSheets: [
+        { id: "duplicate-status-sheet", projectId: "drawing-status-invalid", designId: "WBD-drawing-status-invalid", designRevision: 1, drawingNo: "A-101", revision: "R1", packageState: "Generated" },
+        { id: "duplicate-status-sheet", projectId: "drawing-status-invalid", designId: "WBD-drawing-status-invalid", designRevision: 1, drawingNo: "A-102", revision: "R1", packageState: "Generated" }
+      ]
+    });
+    const result = await page.evaluate(() => ({
+      status: window.WBGetDrawingRevisionStatus("drawing-status-invalid"),
+      package: window.WBGetCoordinatedPackageStatus("drawing-status-invalid")
+    }));
+    expect(result.status.status).toBe("invalid");
+    expect(result.status.error).toContain("duplicated ID");
+    expect(result.status.drawings).toEqual([]);
+    expect(result.package.status).toBe("invalid");
+    expect(result.package.error).toContain("duplicated ID");
+  });
+
+  test("drawing revision status returns only the validated current revision set", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "drawing-status-current", name: "Current drawing register" }],
+      buildingDesigns: [{ id: "WBD-drawing-status-current", projectId: "drawing-status-current", revision: 2 }],
+      drawingSheets: [
+        { id: "status-old-sheet", projectId: "drawing-status-current", designId: "WBD-drawing-status-current", designRevision: 1, drawingNo: "A-101", revision: "R1", packageState: "Superseded", status: "Superseded" },
+        { id: "status-current-sheet", projectId: "drawing-status-current", designId: "WBD-drawing-status-current", designRevision: 2, drawingNo: "A-101", revision: "R2", packageState: "Generated", status: "Generated" }
+      ]
+    });
+    const status = await page.evaluate(() => window.WBGetDrawingRevisionStatus("drawing-status-current"));
+    expect(status.status).toBe("current");
+    expect(status.drawings.map(x => x.id)).toEqual(["status-current-sheet"]);
+  });
+
 });
