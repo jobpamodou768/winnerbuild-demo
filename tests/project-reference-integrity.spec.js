@@ -741,4 +741,24 @@ test("blocks technical quantity creation when existing technical record IDs are 
     expect(result).toEqual([]);
   });
 
+
+  test("current drawing resolver rejects a sheet ID duplicated across projects", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [
+        { id: "drawing-global-p1", name: "First drawing project" },
+        { id: "drawing-global-p2", name: "Second drawing project" }
+      ],
+      buildingDesigns: [
+        { id: "WBD-drawing-global-p1", projectId: "drawing-global-p1", revision: 1 },
+        { id: "WBD-drawing-global-p2", projectId: "drawing-global-p2", revision: 1 }
+      ],
+      drawingSheets: [
+        { id: "globally-duplicated-sheet", projectId: "drawing-global-p1", designId: "WBD-drawing-global-p1", designRevision: 1, drawingNo: "A-101", revision: "R1", packageState: "Generated" },
+        { id: "globally-duplicated-sheet", projectId: "drawing-global-p2", designId: "WBD-drawing-global-p2", designRevision: 1, drawingNo: "A-101", revision: "R1", packageState: "Generated" }
+      ]
+    });
+    const result = await page.evaluate(() => window.WBGetDrawingRevisions("drawing-global-p1"));
+    expect(result).toEqual([]);
+  });
+
 });
