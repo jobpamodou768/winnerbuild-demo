@@ -42,7 +42,8 @@
       ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   }
   function findProject(id) {
-    return (company().projects || []).find(p => String(p.id) === String(id));
+    const matches = (company().projects || []).filter(p => String(p.id) === String(id));
+    return matches.length === 1 ? matches[0] : null;
   }
   function closeDetails() { detailBackdrop.classList.remove("open"); }
   function openDetails(id) {
