@@ -569,4 +569,38 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     await expect(page.getByText("INV-ROUNDING")).toHaveCount(0);
   });
 
+
+  test("blocks an invoice dated before its linked purchase order", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.locator("#inv-order").selectOption("po-1");
+    await page.locator("#inv-reference").fill("INV-BEFORE-PO");
+    await page.locator("#inv-date").fill("2026-11-30");
+    await page.locator("#inv-amount").fill("1000");
+    await page.locator("#inv-form button[type=submit]").click();
+    await expect(page.locator("#inv-error")).toContainText("cannot precede the linked purchase order date");
+    const count = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.supplierInvoices.length;
+    });
+    expect(count).toBe(0);
+  });
+
+  test("fails closed when historical supplier invoice predates its purchase order", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierInvoices = [{
+        id: "inv-before-po", reference: "INV-BEFORE-PO", supplierId: "sup-1",
+        orderId: "po-1", itemId: "item-1", invoiceDate: "2026-11-30",
+        amount: 1000, currency: "GMD"
+      }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.locator(".inv-warning")).toContainText("invalid supplier, order, date, reference, amount or accepted-delivery link");
+  });
+
 });
