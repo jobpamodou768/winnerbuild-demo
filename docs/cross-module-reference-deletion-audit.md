@@ -62,6 +62,16 @@ Worker profiles can be edited, while assignments, attendance, work-progress and 
 
 The absence of edit/delete controls protects references by making these master records effectively immutable in the current demo, but it is not a complete lifecycle-management interface. Before real deployment, add explicit deactivation, duplicate-resolution and authorised correction workflows that preserve transaction snapshots and never rewrite historical supplier/item identity.
 
+
+### Corruption and recovery checks — third batch
+
+- The schedule module now requires a uniquely identified project before creating a milestone. Progress updates fail closed unless the milestone ID resolves exactly once and its project ID resolves exactly once.
+- A linked work-progress evidence record must also resolve exactly once and match the milestone's project and milestone IDs. Duplicate evidence IDs are not accepted as proof.
+- Delivery-control records now require a unique project ID. Optional milestone links must resolve exactly once and belong to that same project; cross-project, missing and duplicated milestone IDs are rejected.
+- Recovery plans now require any selected delay event to resolve exactly once and belong to the same project.
+- These guards operate only inside the currently selected company workspace. They do not transfer records between companies or scan another company's private workspace.
+- The checks block new writes and preserve corrupted historical records for reconciliation; they do not silently delete, rewrite or repair them.
+
 ## Existing protections retained
 
 - Client deletion is blocked while a contract references that client.
@@ -75,7 +85,7 @@ The absence of edit/delete controls protects references by making these master r
 
 ## Regression coverage added
 
-`tests/project-reference-integrity.spec.js` adds four Playwright scenarios:
+`tests/project-reference-integrity.spec.js` contains nine Playwright scenarios:
 
 1. Project deletion is blocked when a work-progress record references the project.
 2. Renaming a project updates the displayed project label in contract views through the stable project ID.
@@ -83,12 +93,15 @@ The absence of edit/delete controls protects references by making these master r
 4. Estimate editing is blocked when a purchase order depends on its saved estimate snapshot.
 5. Worker deletion is blocked when a work-progress record references the worker.
 6. Worker name/trade edits are blocked when an assignment, attendance, work-progress or pay record references the worker.
+7. Progress updates are blocked when a milestone ID is duplicated.
+8. Delivery-control records are blocked when a milestone belongs to another project.
+9. Progress updates are blocked when the milestone points to a missing project.
 
 ## Verification boundary
 
 - Source changes and the new test file were committed to the isolated audit branch.
-- The branch is seven commits ahead of `integration/winnerbuild-master` and has no divergence from that baseline.
-- The Playwright tests have **not** been executed. No GitHub Actions workflow was triggered.
+- Branch comparison is recorded separately after each audit batch; the branch remains isolated from the baseline.
+- The nine Playwright scenarios have **not** been executed in a browser. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
 - Supplier and inventory master records currently have no edit/delete UI; equipment asset identity fields likewise have no direct edit/delete UI. This is documented as a current limitation, not as proof of future lifecycle workflows.
 - This is not browser-runtime verification, backend authorization, tenant isolation, immutable audit logging, or production-readiness certification.
 - Finance files were not changed. No merge to `main`, production deployment, or paid build activity was performed.
