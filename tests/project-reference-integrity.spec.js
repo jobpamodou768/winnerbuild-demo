@@ -1034,7 +1034,7 @@ test("preserves earlier closeout evidence when a project is reopened and complet
   await page.getByRole("button", { name: /Projects/ }).click();
   await page.locator('[data-project-action="edit"][data-project-id="p-repeat-closeout"]').click();
   await page.locator("#pStatus").selectOption("On hold");
-  await page.locator("#projectForm button[type=submit]').click();
+  await page.locator("#projectForm button[type=submit]").click();
   await page.locator('[data-project-action="edit"][data-project-id="p-repeat-closeout"]').click();
   await page.locator("#pStatus").selectOption("Completed");
   await page.locator("#projectForm button[type=submit]").click();
