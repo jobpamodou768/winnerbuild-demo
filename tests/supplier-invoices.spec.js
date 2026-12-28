@@ -416,4 +416,27 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     expect(count).toBe(0);
   });
 
+
+  test("rejects equipment cash costs dated before asset registration", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.equipmentAssets = [{
+        id: "asset-date-check", tag: "WB-EQ-DATE-001", itemId: "generator-1",
+        orderId: "po-eq", receiptId: "grn-eq", registeredDate: "2026-12-04",
+        ownership: "Owned", condition: "Good", status: "Active", location: "Main yard"
+      }];
+      c.equipmentAssetFinancialEvents = [{
+        id: "asset-cost-before-registration", assetId: "asset-date-check",
+        type: "Maintenance cost", date: "2026-12-03", cashTransactionId: "cash-1",
+        amount: 100, details: "Invalid pre-registration cost"
+      }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.locator(".inv-warning")).toContainText("invalid asset, Finance cash entry, direction, date or amount");
+  });
+
 });
