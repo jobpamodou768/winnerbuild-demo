@@ -39,6 +39,31 @@ function validateCash(rows){
  });
  return [...new Set(issues)];
 }
+function validateSupplierInvoiceSettlement(invoiceRows,allocationRows,creditRows,cashRows){
+ const issues=[],invoices=Array.isArray(invoiceRows)?invoiceRows:[],allocations=Array.isArray(allocationRows)?allocationRows:[],credits=Array.isArray(creditRows)?creditRows:[],cash=Array.isArray(cashRows)?cashRows:[];
+ if(!Array.isArray(invoiceRows)||!Array.isArray(allocationRows)||!Array.isArray(creditRows)||!Array.isArray(cashRows))return {ok:false,issues:["Supplier invoice settlement registers are missing or malformed."],rows:[],totals:null};
+ const cashIssues=validateCash(cash);if(cashIssues.length)issues.push(...cashIssues.map(x=>"Cash ledger: "+x));
+ const unique=(rows,label)=>{const ids=new Map();rows.forEach((x,i)=>{if(!x||typeof x!=="object"||Array.isArray(x)){issues.push(label+" row "+(i+1)+" is malformed.");return;}const id=String(x.id||"");if(!id)issues.push(label+" record is missing its identifier.");else ids.set(id,(ids.get(id)||0)+1);});ids.forEach((n,id)=>{if(n!==1)issues.push(label+" has duplicate identifier "+id+".");});};
+ unique(invoices,"Supplier invoice");unique(allocations,"Supplier payment allocation");unique(credits,"Supplier credit note");
+ const byInvoice=new Map(invoices.filter(x=>x&&x.id).map(x=>[String(x.id),x])),cashById=new Map(cash.filter(x=>x&&x.id).map(x=>[String(x.id),x])),paidByInvoice=new Map(),allocatedByCash=new Map();
+ allocations.forEach((a,i)=>{if(!a||typeof a!=="object"||Array.isArray(a))return;const inv=byInvoice.get(String(a.invoiceId||"")),tx=cashById.get(String(a.cashTransactionId||""));
+  if(!inv||invoices.filter(x=>x&&String(x.id)===String(a.invoiceId)).length!==1||!tx||cash.filter(x=>x&&String(x.id)===String(a.cashTransactionId)).length!==1||tx.direction!=="Paid"||tx.reversalOf||!validCentsAmount(a.amount)||a.supplierId!==inv.supplierId||!validDate(tx.date)||!validDate(inv.invoiceDate)||tx.date<inv.invoiceDate){issues.push("Supplier payment allocation "+String(a.id||i+1)+" has an invalid or ambiguous invoice, cash, supplier, date or amount link.");return;}
+  const amount=cents(a.amount);allocatedByCash.set(String(tx.id),(allocatedByCash.get(String(tx.id))||0)+amount);if(!tx.reversedBy)paidByInvoice.set(String(inv.id),(paidByInvoice.get(String(inv.id))||0)+amount);
+ });
+ allocatedByCash.forEach((amount,id)=>{const tx=cashById.get(id);if(!tx||amount>cents(tx.amount))issues.push("Supplier payment allocations exceed cash transaction "+id+".");});
+ const creditedByInvoice=new Map();
+ credits.forEach((n,i)=>{if(!n||typeof n!=="object"||Array.isArray(n))return;const inv=byInvoice.get(String(n.invoiceId||"")),status=n.approvalStatus||"Approved";
+  if(!inv||invoices.filter(x=>x&&String(x.id)===String(n.invoiceId)).length!==1||n.supplierId!==inv.supplierId||!validCentsAmount(n.amount)||!["Pending","Approved","Rejected"].includes(status)){issues.push("Supplier credit note "+String(n.id||i+1)+" has an invalid or ambiguous invoice, supplier, status or amount link.");return;}
+  if(status==="Pending")issues.push("Supplier invoice "+String(inv.reference||inv.id)+" has a pending credit note.");if(status==="Approved")creditedByInvoice.set(String(inv.id),(creditedByInvoice.get(String(inv.id))||0)+cents(n.amount));
+ });
+ let invoiceTotal=0,paidTotal=0,creditTotal=0,outstandingTotal=0;
+ const rows=invoices.filter(x=>x&&typeof x==="object"&&!Array.isArray(x)).map(inv=>{const total=validCentsAmount(inv.amount)?cents(inv.amount):NaN,paid=paidByInvoice.get(String(inv.id))||0,credited=creditedByInvoice.get(String(inv.id))||0;
+  if(!validCentsAmount(inv.amount))issues.push("Supplier invoice "+String(inv.id||"unknown")+" has an invalid amount.");if(Number.isFinite(total)&&paid+credited>total)issues.push("Supplier invoice "+String(inv.reference||inv.id)+" has payments and approved credits exceeding its total.");
+  const balance=Number.isFinite(total)?Math.max(0,total-paid-credited):null;if(Number.isFinite(total)){invoiceTotal+=total;paidTotal+=paid;creditTotal+=credited;if(balance!==null)outstandingTotal+=balance;}
+  return {invoiceId:String(inv.id||""),reference:String(inv.reference||""),totalCents:Number.isFinite(total)?total:null,paidCents:paid,creditedCents:credited,balanceCents:balance};
+ });
+ const uniqueIssues=[...new Set(issues)];return {ok:uniqueIssues.length===0,issues:uniqueIssues,rows,totals:uniqueIssues.length?null:{invoiceCents:invoiceTotal,paidCents:paidTotal,creditedCents:creditTotal,outstandingCents:outstandingTotal}};
+}
 function effectiveCash(rows){
  const byId=new Map(rows.filter(x=>x&&x.id).map(x=>[String(x.id),x]));
  const validPair=(original,reversal)=>!!(original&&reversal&&original!==reversal&&
@@ -202,5 +227,5 @@ function build(rows,start,end,opening,closing){
   status:Math.abs(difference)<0.01?"Matched":"Difference found",
   transactionIds:snap.map(x=>x.id),transactionSnapshot:snap};
 }
-window.WBFinanceIntegrity={validDate,validCentsValue,validCentsAmount,validateCash,validateObligations,effectiveCash,assess,assessEvidence,latestPeriods,validatePeriods,build};
+window.WBFinanceIntegrity={validDate,validCentsValue,validCentsAmount,validateCash,validateSupplierInvoiceSettlement,validateObligations,effectiveCash,assess,assessEvidence,latestPeriods,validatePeriods,build};
 })();
