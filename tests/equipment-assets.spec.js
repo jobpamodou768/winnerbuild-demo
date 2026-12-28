@@ -556,4 +556,36 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
   });
 
 
+  test("preserves the registered lifecycle baseline when an out-of-service asset condition is later updated", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.locator("#asset-receipt").selectOption("grn-eq");
+    await page.locator("#asset-count").fill("1");
+    await page.locator("#asset-tags").fill("WB-MIX-OOS-001");
+    await page.locator("#asset-condition").selectOption("Out of service");
+    await page.locator("#asset-location").fill("Main equipment yard");
+    await page.locator("#asset-date").fill("2026-12-03");
+    await page.locator("#asset-register-form button[type=submit]").click();
+    await expect(page.getByText(/Under maintenance/)).toBeVisible();
+
+    await page.locator("#asset-event-target").selectOption({ label: /WB-MIX-OOS-001/ });
+    await page.locator("#asset-event-type").selectOption("Condition update");
+    await page.locator("#asset-event-date").fill("2026-12-04");
+    await page.locator("#asset-event-details").fill("Condition re-inspected; external condition improved");
+    await page.locator("#asset-event-condition").selectOption("Good");
+    await page.locator("#asset-event-form button[type=submit]").click();
+
+    const result = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return { asset: c.equipmentAssets[0], events: c.equipmentAssetEvents };
+    });
+    expect(result.asset.condition).toBe("Good");
+    expect(result.asset.status).toBe("Under maintenance");
+    expect(result.events[0].condition).toBe("Out of service");
+    expect(result.events[1].condition).toBe("Good");
+    await expect(page.locator(".inv-warning")).toHaveCount(0);
+    await expect(page.locator("#asset-event-form button[type=submit]")).toBeEnabled();
+  });
+
+
 });
