@@ -48,12 +48,18 @@ function validAssetData(){
   if(!e.id||eventIds.has(e.id)||!a||!validDate(e.date)||e.date<a.registeredDate||prior&&e.date<prior||!["Transfer","Maintenance","Repair","Maintenance completed","Repair completed","Return","Rental","Disposal","Condition update"].includes(e.type)||!String(e.details||"").trim())return "An existing asset event has a missing asset, duplicate ID, date before registration or earlier event, invalid event type or details.";
   eventIds.add(e.id);lastEventDate.set(e.assetId,e.date);
  }
- const lifecycleStatus={Maintenance:"Under maintenance",Repair:"Under maintenance","Maintenance completed":"Active","Repair completed":"Active",Rental:"Rented out",Return:null,Disposal:"Disposed"};
  for(const a of assets()){
-  const lastLifecycle=events().filter(e=>e.assetId===a.id&&Object.prototype.hasOwnProperty.call(lifecycleStatus,e.type)).slice(-1)[0];
-  if(!lastLifecycle)continue;
-  const expected=lastLifecycle.type==="Return"?(a.ownership==="Owned"?"Active":"Returned"):lifecycleStatus[lastLifecycle.type];
-  if(a.status!==expected)return "An asset's saved status does not match its latest lifecycle event. Reconcile the asset event history before continuing.";
+  let replayStatus=a.condition==="Out of service"?"Under maintenance":"Active";
+  for(const e of events().filter(x=>x.assetId===a.id)){
+   const allowed=(e.type==="Transfer"||e.type==="Maintenance"||e.type==="Repair")?replayStatus==="Active":(e.type==="Maintenance completed"||e.type==="Repair completed")?replayStatus==="Under maintenance":e.type==="Rental"?a.ownership==="Owned"&&replayStatus==="Active":e.type==="Return"?(a.ownership==="Owned"?replayStatus==="Rented out":["Active","Under maintenance"].includes(replayStatus)):e.type==="Disposal"?a.ownership==="Owned"&&["Active","Under maintenance"].includes(replayStatus):e.type==="Condition update";
+   if(!allowed)return "An asset event history contains a lifecycle transition that was not permitted for its ownership or previous status. Reconcile the event history before continuing.";
+   if(e.type==="Maintenance"||e.type==="Repair")replayStatus="Under maintenance";
+   if(e.type==="Maintenance completed"||e.type==="Repair completed")replayStatus="Active";
+   if(e.type==="Rental")replayStatus="Rented out";
+   if(e.type==="Return")replayStatus=a.ownership==="Owned"?"Active":"Returned";
+   if(e.type==="Disposal")replayStatus="Disposed";
+  }
+  if(a.status!==replayStatus)return "An asset's saved status does not match its validated lifecycle event history. Reconcile the asset event history before continuing.";
  }
  return "";
 }
