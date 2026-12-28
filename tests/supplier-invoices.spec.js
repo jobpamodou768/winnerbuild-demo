@@ -674,4 +674,28 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     expect(result.approvalStatus).toBe("Pending");
   });
 
+
+  test("fails closed when supplier returns exceed the accepted quantity on their receipt", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierReturns = [
+        { id: "return-over-accepted-a", number: "RET-OVER-A", receiptId: "grn-1",
+          receiptNumber: "GRN-0001", orderId: "po-1", itemId: "item-1",
+          supplierId: "sup-1", projectId: "p1", quantity: 6,
+          date: "2026-12-03", reason: "First return" },
+        { id: "return-over-accepted-b", number: "RET-OVER-B", receiptId: "grn-1",
+          receiptNumber: "GRN-0001", orderId: "po-1", itemId: "item-1",
+          supplierId: "sup-1", projectId: "p1", quantity: 5,
+          date: "2026-12-04", reason: "Second return" }
+      ];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.locator(".inv-warning")).toContainText("Supplier return history is invalid or exceeds the accepted quantity");
+    await expect(page.locator("#inv-form button[type=submit]")).toBeDisabled();
+  });
+
 });
