@@ -172,6 +172,38 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     expect(status).toBe("Partially received");
   });
 
+  test("prevents rejected delivery quantities from being delivered again against the same purchase order", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.deliveries.push({
+        id: "grn-rejected-6", number: "GRN-REJECTED-6", orderId: "po-partial",
+        itemId: "item-1", supplierId: "sup-1", projectId: "p1",
+        estimateId: "estimate-1", estimateLineIndex: 0, technicalSourceId: "tech-1",
+        technicalSourceRevision: "1", technicalSourceRef: "TECH-1",
+        orderedQuantity: 10, acceptedQuantity: 0, rejectedQuantity: 6,
+        quantity: 0, date: "2026-12-03", condition: "Rejected"
+      });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="receipts"]').click();
+    await page.locator("#pr-r-order").selectOption("po-partial");
+    await page.locator("#pr-r-quantity").fill("6");
+    await page.locator("#pr-r-rejected").fill("0");
+    await page.locator("#pr-r-date").fill("2026-12-04");
+    await page.locator("#pr-receipt-form button[type=submit]').click();
+    await expect(page.locator("#pr-error")).toContainText("Accepted and rejected deliveries together cannot exceed");
+    const result = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.deliveries.filter(x => x.orderId === "po-partial").length;
+    });
+    expect(result).toBe(2);
+  });
+
   test("records mixed accepted and rejected quantities without stocking rejected goods or invoicing them", async ({ page }) => {
     await seedPartialOrder(page);
     await page.locator('[data-pr-tab="receipts"]').click();
