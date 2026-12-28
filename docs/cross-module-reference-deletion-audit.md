@@ -321,3 +321,12 @@ The absence of edit/delete controls protects references by making these master r
 - Reports and test source files passed syntax-only parsing. Scenario 52 is authored only and has not been executed in a browser.
 - Supplier-return and replacement integrity remains enforced by the procurement stock validator, which validates return/replacement records and their corresponding stock movements before producing a valid inventory balance. This batch did not alter those transaction records or Finance source files.
 - No browser execution, CI, deployment, merge or billing-dependent workflow was performed.
+
+## Supplier-return and replacement reporting audit
+
+- The procurement inventory snapshot now exposes validated supplier-return quantity and accepted supplier-replacement quantity per item, but only when the full stock validator confirms the item's linked order, receipt, return, replacement and movement records.
+- Reports aggregates these two lifecycle flows from valid inventory snapshots. Returned quantity is labelled as historical flow, not a second stock deduction. Accepted replacement quantity is labelled as already included in the inventory balance, preventing users from adding it again to available stock.
+- Invalid stock/return/replacement relationships remain invalid and are excluded from both flow totals; affected item balances remain withheld. Added Playwright scenario 53 for an orphan supplier return, asserting that Reports surfaces the inventory-integrity warning rather than treating the record as a valid flow.
+- Reports, procurement and test files passed syntax-only parsing. Scenario 53 is authored only and has not been executed in a browser.
+- Reversed cash transactions continue to be handled through the existing Finance effective-cash resolver used by Reports. Finance source files were inspected but not edited. This batch did not modify supplier invoice or financial transaction records.
+- No browser execution, CI, deployment, merge or billing-dependent workflow was performed.
