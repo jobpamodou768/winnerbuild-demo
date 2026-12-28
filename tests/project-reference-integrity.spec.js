@@ -1,0 +1,112 @@
+const { test, expect } = require("@playwright/test");
+
+async function seedWorkspace(page, seed) {
+  await page.goto("/");
+  await page.evaluate((data) => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+    Object.keys(data).forEach(key => { c[key] = data[key]; });
+    localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+  }, seed);
+  await page.reload();
+}
+
+test.describe("WinnerBuild cross-module reference protection", () => {
+  test("blocks project deletion while another module references the project", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "p-ref", name: "Referenced project", status: "Active" }],
+      workProgressRecords: [{ id: "progress-1", projectId: "p-ref", activity: "Blockwork" }]
+    });
+
+    await page.getByRole("button", { name: /Projects/ }).click();
+    let message = "";
+    page.once("dialog", async dialog => {
+      message = dialog.message();
+      await dialog.accept();
+    });
+    await page.locator('[data-project-action="delete"][data-project-id="p-ref"]').click();
+
+    expect(message).toContain("linked record reference");
+    const projects = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.projects;
+    });
+    expect(projects).toHaveLength(1);
+    expect(projects[0].id).toBe("p-ref");
+  });
+
+  test("project name edits are reflected in contract views without changing contract ownership", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "p-edit", name: "Old project name", status: "Active" }],
+      clients: [{ id: "client-1", name: "Demo client", type: "Organisation", permission: true }],
+      contracts: [{
+        id: "contract-1", title: "Building contract", clientId: "client-1",
+        projectId: "p-edit", projectName: "Old project name", value: 1000,
+        status: "Draft", start: "", end: "", scope: "", terms: ""
+      }]
+    });
+
+    await page.getByRole("button", { name: /Projects/ }).click();
+    await page.locator('[data-project-action="edit"][data-project-id="p-edit"]').click();
+    await page.locator("#pName").fill("Updated project name");
+    await page.locator("#projectForm button[type=submit]").click();
+
+    await page.getByRole("button", { name: /Clients/ }).click();
+    await page.locator('[data-cc="tab"][data-cc-tab="contracts"]').click();
+    await expect(page.locator("#ccContractList")).toContainText("Updated project name");
+  });
+
+  test("blocks estimate deletion while a purchase order depends on it", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "p-est", name: "Estimate project", status: "Active" }],
+      estimates: [{
+        id: "est-linked", title: "Procurement-linked estimate",
+        status: "Ready for review", items: []
+      }],
+      purchaseOrders: [{
+        id: "po-linked", number: "PO-LINKED", estimateId: "est-linked",
+        projectId: "p-est", status: "Draft"
+      }]
+    });
+
+    await page.getByRole("button", { name: /Estimating/ }).click();
+    let message = "";
+    page.once("dialog", async dialog => {
+      message = dialog.message();
+      await dialog.accept();
+    });
+    await page.locator('[data-act="delete"][data-id="est-linked"]').click();
+
+    expect(message).toContain("downstream record reference");
+    const estimateIds = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.estimates.map(x => x.id);
+    });
+    expect(estimateIds).toContain("est-linked");
+  });
+
+  test("blocks worker deletion while work-progress records still reference the worker", async ({ page }) => {
+    await seedWorkspace(page, {
+      workers: [{ id: "worker-linked", name: "Demo mason", trade: "Mason", skills: "", type: "Employee", availability: "Available" }],
+      workProgressRecords: [{ id: "progress-worker-1", workerId: "worker-linked", projectId: "p1", activity: "Blockwork" }]
+    });
+
+    await page.getByRole("button", { name: /Workforce/ }).click();
+    let message = "";
+    page.once("dialog", async dialog => {
+      message = dialog.message();
+      await dialog.accept();
+    });
+    await page.locator('[data-wf="delete-worker"][data-id="worker-linked"]').click();
+
+    expect(message).toContain("work-progress");
+    const workerIds = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.workers.map(x => x.id);
+    });
+    expect(workerIds).toContain("worker-linked");
+  });
+});
