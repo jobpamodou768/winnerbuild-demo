@@ -1163,6 +1163,21 @@ test("reports malformed and duplicate closeout records separately from valid dec
     await expect(page.locator("#panel-reports")).toContainText("Drawing lifecycle project");
   });
 
+  test("orphan supplier return invalidates inventory reporting instead of being counted as valid stock flow", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "return-audit-p1", name: "Return audit project" }],
+      suppliers: [{ id: "return-audit-s1", name: "Return audit supplier" }],
+      inventoryItems: [{ id: "return-audit-i1", name: "Cement", kind: "Material", unit: "bags", reorder: 1 }],
+      stockMovements: [{ id: "return-audit-open", itemId: "return-audit-i1", type: "Opening balance", quantity: 20, date: "2026-12-01" }],
+      supplierReturns: [{ id: "orphan-return", number: "RET-ORPHAN", receiptId: "missing-receipt", orderId: "missing-order", itemId: "return-audit-i1", supplierId: "return-audit-s1", projectId: "return-audit-p1", quantity: 2, date: "2026-12-02", reason: "Damaged" }]
+    });
+    await page.getByRole("button", { name: /Reports/ }).click();
+    await expect(page.locator("#panel-reports")).toContainText("Invalid inventory balances");
+    await expect(page.locator("#panel-reports")).toContainText("Supplier-return quantity");
+    await expect(page.locator("#panel-reports")).toContainText("Accepted replacement quantity");
+    await expect(page.locator("#panel-reports")).toContainText("Inventory integrity");
+  });
+
   test("purchase order value excludes draft and cancelled orders but retains issued and completed order history", async ({ page }) => {
     await seedWorkspace(page, {
       projects: [{ id: "report-order-p1", name: "Order lifecycle project", status: "Active" }],
