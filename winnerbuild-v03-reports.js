@@ -4,7 +4,7 @@
 const panel=document.getElementById("panel-reports");if(!panel)return;
 const $=id=>document.getElementById(id), c=()=>company();
 const registerIssues=new Set();
-const arr=k=>{const value=c()[k];if(value==null)return [];if(!Array.isArray(value)){registerIssues.add(k+": register is not an array");return [];}return value.filter((record,index)=>{const valid=!!record&&typeof record==="object"&&!Array.isArray(record);if(!valid)registerIssues.push(k+": invalid record at row "+(index+1));return valid;});};
+const arr=k=>{const value=c()[k];if(value==null)return [];if(!Array.isArray(value)){registerIssues.add(k+": register is not an array");return [];}return value.filter((record,index)=>{const valid=!!record&&typeof record==="object"&&!Array.isArray(record);if(!valid)registerIssues.add(k+": invalid record at row "+(index+1));return valid;});};
 const esc=s=>String(s??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
 const n=x=>Number.isFinite(Number(x))?Number(x):0, money=x=>"D"+n(x).toLocaleString("en-US",{maximumFractionDigits:2});
 const sum=(xs,f)=>xs.reduce((a,x)=>a+n(f(x)),0);
@@ -15,7 +15,7 @@ function breakdown(title,obj){const ks=Object.keys(obj).sort((a,b)=>obj[b]-obj[a
 function table(title,heads,xs,row){return '<section class="card ri-card"><h2>'+title+'</h2>'+(xs.length?'<div class="ri-table"><table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+xs.map(row).join("")+'</tbody></table></div>':'<p class="ri-empty">No records available.</p>')+'</section>';}
 function render(){
  registerIssues.clear();
- const co=c(),p=Array.isArray(co.projects)?co.projects.filter((record,index)=>{const valid=!!record&&typeof record==="object"&&!Array.isArray(record);if(!valid)registerIssues.push("projects: invalid record at row "+(index+1));return valid;}):(co.projects==null?[]:(registerIssues.push("projects: register is not an array"),[])),e=arr("estimates"),cl=arr("clients"),ct=arr("contracts"),w=arr("workers"),as=arr("assignments"),att=arr("attendance"),pay=arr("payRecords"),sup=arr("suppliers"),items=arr("inventoryItems"),orders=arr("purchaseOrders"),del=arr("deliveries"),alloc=arr("assetAllocations"),moves=arr("stockMovements"),progress=arr("workProgressRecords"),milestones=arr("projectMilestones"),materialUse=moves.filter(x=>x.type==="Project consumption");
+ const co=c(),p=Array.isArray(co.projects)?co.projects.filter((record,index)=>{const valid=!!record&&typeof record==="object"&&!Array.isArray(record);if(!valid)registerIssues.add("projects: invalid record at row "+(index+1));return valid;}):(co.projects==null?[]:(registerIssues.add("projects: register is not an array"),[])),e=arr("estimates"),cl=arr("clients"),ct=arr("contracts"),w=arr("workers"),as=arr("assignments"),att=arr("attendance"),pay=arr("payRecords"),sup=arr("suppliers"),items=arr("inventoryItems"),orders=arr("purchaseOrders"),del=arr("deliveries"),alloc=arr("assetAllocations"),moves=arr("stockMovements"),progress=arr("workProgressRecords"),milestones=arr("projectMilestones"),materialUse=moves.filter(x=>x.type==="Project consumption");
  const stock=id=>sum(moves.filter(x=>String(x.itemId)===String(id)),x=>x.quantity);
  const held=id=>sum(alloc.filter(x=>String(x.itemId)===String(id)&&!x.returned),x=>x.quantity);
  const low=items.filter(x=>x.kind==="Material"&&stock(x.id)<=n(x.reorder));
@@ -46,7 +46,7 @@ function render(){
  const projectIds=new Set(p.filter(x=>x&&typeof x.id==="string"&&x.id.trim()).map(x=>x.id));
  const registerData=auditedRegisters.map(name=>({name,rows:name==="projects"?p:arr(name)}));
  let duplicateIds=0,orphanProjectLinks=0,ambiguousBudgets=0;
- registerData.forEach(({name,rows})=>{const seen=new Set();rows.forEach((record,index)=>{if(!record||typeof record!=="object"||Array.isArray(record)){registerIssues.push(name+": invalid record at row "+(index+1));return;}if("id" in record){const id=typeof record.id==="string"?record.id.trim():String(record.id??"");if(!id||seen.has(id)){duplicateIds++;registerIssues.push(name+": missing or duplicate record ID");}else seen.add(id);}if(record.projectId!=null&&String(record.projectId).trim()&&!projectIds.has(String(record.projectId))){orphanProjectLinks++;registerIssues.push(name+": record references a missing project");}});});
+ registerData.forEach(({name,rows})=>{const seen=new Set();rows.forEach((record,index)=>{if(!record||typeof record!=="object"||Array.isArray(record)){registerIssues.add(name+": invalid record at row "+(index+1));return;}const id=typeof record.id==="string"?record.id.trim():String(record.id??"");if(!id||seen.has(id)){duplicateIds++;registerIssues.add(name+": missing or duplicate record ID");}else seen.add(id);if(record.projectId!=null&&String(record.projectId).trim()&&!projectIds.has(String(record.projectId))){orphanProjectLinks++;registerIssues.add(name+": record references a missing project");}});});
  const ambiguousBudgetProjects=new Set();
  financeBudgets.forEach(record=>{if(record&&projectIds.has(String(record.projectId))&&financeBudgets.filter(x=>x&&String(x.projectId)===String(record.projectId)).length>1)ambiguousBudgetProjects.add(String(record.projectId));});
  ambiguousBudgets=ambiguousBudgetProjects.size;
