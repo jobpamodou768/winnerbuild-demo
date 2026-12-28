@@ -80,12 +80,49 @@
     document.getElementById("projectModal").classList.add("open");
     document.getElementById("pName").focus();
   }
+  function linkedProjectReferences(id) {
+    const c = company();
+    const found = [];
+    const seen = new WeakSet();
+    function scan(value, path) {
+      if (!value || typeof value !== "object" || seen.has(value)) return;
+      seen.add(value);
+      if (Array.isArray(value)) {
+        value.forEach((item, index) => scan(item, path + "[" + index + "]"));
+        return;
+      }
+      Object.keys(value).forEach(key => {
+        const child = value[key];
+        if ((key === "projectId" || key === "sourceProjectId") && String(child) === String(id)) {
+          found.push(path);
+          return;
+        }
+        scan(child, path ? path + "." + key : key);
+      });
+    }
+    Object.keys(c).forEach(key => {
+      // The owning project record is not a dependent reference.
+      if (key !== "projects") scan(c[key], key);
+    });
+    return [...new Set(found)];
+  }
+
   function deleteProject(id) {
-    const p = findProject(id);
-    if (!p) return;
+    const matches = (company().projects || []).filter(item => String(item.id) === String(id));
+    if (matches.length !== 1) {
+      alert("Project deletion is blocked because its project record is missing or duplicated. Reconcile the project register first.");
+      return;
+    }
+    const p = matches[0];
+    const references = linkedProjectReferences(id);
+    if (references.length) {
+      const modules = [...new Set(references.map(path => path.split(/[.[]/)[0]))];
+      alert("This project still has " + references.length + " linked record reference(s) in: " +
+        modules.join(", ") + ". Reassign or formally close those records in their owning modules before deleting the project. No records were changed.");
+      return;
+    }
     if (!confirm('Delete "' + p.name + '"? This cannot be undone in this browser.')) return;
-    const projects = company().projects || [];
-    company().projects = projects.filter(item => String(item.id) !== String(id));
+    company().projects = (company().projects || []).filter(item => String(item.id) !== String(id));
     save();
     closeDetails();
     render();
