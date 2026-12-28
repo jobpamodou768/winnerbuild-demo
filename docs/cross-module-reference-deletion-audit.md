@@ -347,3 +347,12 @@ The absence of edit/delete controls protects references by making these master r
 - Finance's existing creation flow already blocks partial overlap for newly created periods and allows a new version only for an exact date-range match. Finance UI/source file was not modified in this batch.
 - Added Playwright scenarios 56 and 57 for overlapping periods and duplicate IDs/invalid dates. Scenarios are authored only and have not been executed in a browser.
 - Shared Finance integrity, Reports and test files passed syntax-only parsing. No browser execution, CI, deployment, merge or billing-dependent workflow was performed.
+
+## Reconciliation evidence and approval traceability audit
+
+- The shared Finance integrity service now assesses each latest reconciliation record for a valid identity, date range, creation timestamp, supported outcome, transaction ID/snapshot consistency and exactly one matching completion audit event.
+- Reports counts reconciliation evidence gaps and adds their explanations to the existing read-only data-quality warnings. It specifically identifies missing accountable actor/approver metadata and missing bank-statement evidence references or file hashes.
+- Existing local Finance records do not capture an authenticated actor, approval decision, or bank-statement attachment/hash. The audit deliberately reports these as evidence gaps; it does not invent an approver, imply formal approval, or describe a matched calculation as bank verification.
+- Finance source module and transaction records remain unchanged. No approval workflow or attachment storage was introduced because that requires a separately designed permission-aware, authenticated evidence workflow.
+- Added Playwright scenario 58 for disclosure of missing actor and statement evidence. Scenario authored only; browser execution not performed.
+- Shared integrity, Reports and test files passed syntax-only parsing. No CI, deployment, merge or billing-dependent workflow was performed.
