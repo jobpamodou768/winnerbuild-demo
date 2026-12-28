@@ -109,4 +109,35 @@ test.describe("WinnerBuild cross-module reference protection", () => {
     });
     expect(workerIds).toContain("worker-linked");
   });
+  test("blocks estimate edits while a purchase order depends on its saved snapshot", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "p-est-edit", name: "Estimate edit project", status: "Active" }],
+      estimates: [{
+        id: "est-edit-linked", title: "Locked estimate snapshot",
+        status: "Ready for review", items: [{ description: "Blockwork", qty: 10, unit: "m²", rate: 50 }]
+      }],
+      purchaseOrders: [{
+        id: "po-edit-linked", number: "PO-EDIT-LINKED", estimateId: "est-edit-linked",
+        projectId: "p-est-edit", status: "Draft"
+      }]
+    });
+
+    await page.getByRole("button", { name: /Estimating/ }).click();
+    let message = "";
+    page.once("dialog", async dialog => {
+      message = dialog.message();
+      await dialog.accept();
+    });
+    await page.locator('[data-act="edit"][data-id="est-edit-linked"]').click();
+
+    expect(message).toContain("Editing is blocked");
+    const estimate = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.estimates.find(x => x.id === "est-edit-linked");
+    });
+    expect(estimate.title).toBe("Locked estimate snapshot");
+    expect(estimate.items[0].qty).toBe(10);
+  });
+
 });
