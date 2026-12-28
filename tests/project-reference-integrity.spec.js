@@ -224,4 +224,25 @@ test("blocks delivery-control records with a milestone from another project", as
   });
   expect(risks).toHaveLength(0);
 });
+
+test("blocks progress updates for a milestone whose project reference is missing", async ({ page }) => {
+  await seedWorkspace(page, {
+    projects: [{ id: "p-valid", name: "Valid project", status: "Active" }],
+    projectMilestones: [{
+      id: "ms-orphan", projectId: "p-missing", title: "Orphan milestone",
+      plannedStart: "2026-01-01", plannedEnd: "2026-01-10", updates: []
+    }]
+  });
+  await page.getByRole("button", { name: /Schedule/ }).click();
+  await page.locator('[data-ms-update="ms-orphan"]').click();
+  await page.locator("#ms-percent").fill("20");
+  await page.locator("#ms-date").fill("2026-01-05");
+  await page.locator("#ms-update button[type=submit]").click();
+  const count = await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+    return c.projectMilestones[0].updates.length;
+  });
+  expect(count).toBe(0);
+});
 });
