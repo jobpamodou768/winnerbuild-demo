@@ -1163,6 +1163,32 @@ test("reports malformed and duplicate closeout records separately from valid dec
     await expect(page.locator("#panel-reports")).toContainText("Drawing lifecycle project");
   });
 
+  test("invalid cash reversal linkage withholds cash-derived Reports totals without changing ledger records", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "cash-audit-p1", name: "Cash audit project", status: "Active" }],
+      projectBudgets: [{ id: "cash-audit-budget", projectId: "cash-audit-p1", amount: 5000 }],
+      cashTransactions: [
+        { id: "cash-audit-original", direction: "Received", amount: 1000, date: "2026-12-01", projectId: "cash-audit-p1", reversedBy: "missing-reversal" },
+        { id: "cash-audit-paid", direction: "Paid", amount: 250, date: "2026-12-02", projectId: "cash-audit-p1" }
+      ]
+    });
+    const before = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany);
+      return JSON.stringify(c.cashTransactions);
+    });
+    await page.getByRole("button", { name: /Reports/ }).click();
+    await expect(page.locator("#panel-reports")).toContainText("Invalid cash ledger records");
+    await expect(page.locator("#panel-reports")).toContainText("Cash ledger integrity check failed");
+    await expect(page.locator("#panel-reports")).toContainText("Withheld");
+    const after = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany);
+      return JSON.stringify(c.cashTransactions);
+    });
+    expect(after).toBe(before);
+  });
+
   test("orphan supplier return invalidates inventory reporting instead of being counted as valid stock flow", async ({ page }) => {
     await seedWorkspace(page, {
       projects: [{ id: "return-audit-p1", name: "Return audit project" }],
