@@ -54,6 +54,23 @@ async function seedEquipmentReceipt(page) {
 }
 
 test.describe("WinnerBuild individual equipment asset lifecycle", () => {
+  test("rejects equipment allocation return dates before the allocation date", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.assetAllocations = [{ id: "future-allocation", itemId: "eq-1", quantity: 1,
+        person: "Site operator", date: "2026-12-30", projectId: "p1",
+        returned: true, returnDate: "2026-12-29" }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="asset-register"]').click();
+    await expect(page.getByText(/allocation or asset history is inconsistent/i)).toBeVisible();
+  });
+
+
   test("registers separate units from an accepted equipment receipt and records a transfer", async ({ page }) => {
     await seedEquipmentReceipt(page);
     await page.locator("#asset-receipt").selectOption("grn-eq");
