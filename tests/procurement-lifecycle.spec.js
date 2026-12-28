@@ -754,4 +754,26 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await expect(page.locator(".pr-item").filter({ hasText: "Cement" })).toContainText("Reconciliation required");
   });
 
+
+  test("blocks a supplier return dated before its accepted delivery receipt", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="returns"]').click();
+    await page.locator("#pr-return-receipt").selectOption("grn-1");
+    await page.locator("#pr-return-quantity").fill("1");
+    await page.locator("#pr-return-date").fill("2026-12-01");
+    await page.locator("#pr-return-inspector").fill("Storekeeper");
+    await page.locator("#pr-return-reason").fill("Chronology validation test");
+    await page.locator("#pr-return-form button[type=submit]").click();
+    await expect(page.locator("#pr-return-error")).toContainText("valid return date");
+    const result = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return { returns: (c.supplierReturns || []).length,
+        returnMovements: (c.stockMovements || []).filter(m => m.type === "Supplier return").length };
+    });
+    expect(result).toEqual({ returns: 0, returnMovements: 0 });
+  });
+
 });
