@@ -545,4 +545,32 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await expect(page.getByText(/Available quantity: Reconciliation required bag/)).toBeVisible();
   });
 
+  test("blocks equipment allocation dated before the equipment entered stock", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.inventoryItems = [{ id: "equipment-date-1", name: "Concrete mixer", kind: "Equipment", unit: "unit" }];
+      c.stockMovements = [{ id: "equipment-opening-1", itemId: "equipment-date-1",
+        quantity: 2, type: "Opening balance", date: "2026-12-05", note: "Dated availability fixture" }];
+      c.assetAllocations = [];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="allocations"]').click();
+    await page.locator("#pr-a-item").selectOption("equipment-date-1");
+    await page.locator("#pr-a-quantity").fill("1");
+    await page.locator("#pr-a-person").fill("Site crew");
+    await page.locator("#pr-a-date").fill("2026-12-04");
+    await page.locator("#pr-allocation-form button[type=submit]").click();
+    await expect(page.locator("#pr-error")).toContainText("does not have enough unallocated equipment in stock");
+    const result = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return (c.assetAllocations || []).length;
+    });
+    expect(result).toBe(0);
+  });
+
 });
