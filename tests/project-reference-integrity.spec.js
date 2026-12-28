@@ -486,4 +486,44 @@ test("blocks supplier quotation creation when supplier IDs are duplicated", asyn
   expect(result.supplierIds).toEqual(["supplier-duplicate", "supplier-duplicate"]);
 });
 
+test("blocks technical quantity creation when the selected project ID is duplicated", async ({ page }) => {
+  await seedWorkspace(page, {
+    projects: [
+      { id: "duplicate-project", name: "Project One" },
+      { id: "duplicate-project", name: "Project Two" }
+    ],
+    technicalRecords: []
+  });
+  const result = await page.evaluate(() => {
+    const before = window.company().technicalRecords.length;
+    const accepted = window.WBAddTechnicalRecord({
+      projectId: "duplicate-project", description: "Test quantity", quantity: 2,
+      unit: "m", sourceType: "Test", sourceRef: "TEST-REF"
+    });
+    return { accepted, before, after: window.company().technicalRecords.length };
+  });
+  expect(result.accepted).toBe(false);
+  expect(result.after).toBe(result.before);
+});
+
+test("blocks technical quantity creation when existing technical record IDs are duplicated", async ({ page }) => {
+  await seedWorkspace(page, {
+    projects: [{ id: "p1", name: "Project One" }],
+    technicalRecords: [
+      { id: "duplicate-tech", projectId: "p1", description: "First", quantity: 1, unit: "m" },
+      { id: "duplicate-tech", projectId: "p1", description: "Second", quantity: 2, unit: "m" }
+    ]
+  });
+  const result = await page.evaluate(() => {
+    const before = window.company().technicalRecords.length;
+    const accepted = window.WBAddTechnicalRecord({
+      projectId: "p1", description: "Test quantity", quantity: 2,
+      unit: "m", sourceType: "Test", sourceRef: "TEST-REF"
+    });
+    return { accepted, before, after: window.company().technicalRecords.length };
+  });
+  expect(result.accepted).toBe(false);
+  expect(result.after).toBe(result.before);
+});
+
 });
