@@ -24,6 +24,7 @@ function validateCash(rows){
  ids.forEach((count,id)=>{if(count!==1)issues.push("Duplicate cash transaction identifier: "+id+".");});
  rows.forEach(x=>{
   if(!x||!x.id)return;
+  if(x.reversalOf&&x.reversedBy)issues.push("A reversal entry cannot itself be reversed; the cash ledger requires a controlled correction workflow.");
   if(x.reversalOf){
    const original=byId.get(String(x.reversalOf));
    if(!original||original===x||original.reversalOf||original.reversedBy!==x.id||
