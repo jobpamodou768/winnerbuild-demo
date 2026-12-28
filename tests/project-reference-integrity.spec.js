@@ -140,4 +140,39 @@ test.describe("WinnerBuild cross-module reference protection", () => {
     expect(estimate.items[0].qty).toBe(10);
   });
 
+  test("locks worker identity fields when operational history depends on the worker", async ({ page }) => {
+    await seedWorkspace(page, {
+      workers: [{
+        id: "worker-history", name: "Original mason", trade: "Mason",
+        skills: "Blockwork", experience: "8", qualification: "",
+        type: "Employee", availability: "Available", phone: "",
+        contactPermission: false, notes: ""
+      }],
+      assignments: [{
+        id: "assignment-history", workerId: "worker-history",
+        projectId: "p1", role: "Mason", basis: "Daily", rate: 500,
+        start: "2026-01-01", end: "", status: "Active"
+      }]
+    });
+
+    await page.getByRole("button", { name: /Workforce/ }).click();
+    await page.locator('[data-wf="edit-worker"][data-id="worker-history"]').click();
+    await page.locator("#wf-name").fill("Changed worker name");
+    await page.locator("#wf-trade").selectOption("Carpenter");
+    await page.locator("#wf-worker-form button[type=submit]").click();
+
+    await expect(page.locator("#wf-error")).toContainText("locked to preserve historical records");
+    const result = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return {
+        worker: c.workers.find(x => x.id === "worker-history"),
+        assignment: c.assignments.find(x => x.id === "assignment-history")
+      };
+    });
+    expect(result.worker.name).toBe("Original mason");
+    expect(result.worker.trade).toBe("Mason");
+    expect(result.assignment.workerId).toBe("worker-history");
+  });
+
 });
