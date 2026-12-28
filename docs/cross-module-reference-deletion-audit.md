@@ -289,3 +289,16 @@ The absence of edit/delete controls protects references by making these master r
 - These checks are diagnostic, not a complete schema validator. Some figures can remain partial when warnings exist; the report explicitly warns users not to treat affected figures as complete. No automatic repair is attempted.
 - Finance source files and transaction registers remain unchanged. The Finance registers are read-only inputs to the report.
 - Scenario 49 is authored only and has not been executed in a browser. No CI, deployment, merge or billing-dependent workflow was triggered.
+
+
+## Reports operational reconciliation audit
+
+- Procurement & Assets now exposes a read-only inventory control snapshot for reporting. It uses the existing stock-ledger validator and dated equipment-allocation checks; invalid balances are returned as invalid rather than being converted to zero.
+- Reports uses that validated snapshot for available material quantities, reorder counts and equipment allocation/availability. If required inventory source registers or the validator are unavailable, it warns and withholds balances rather than invoking a path that could initialize or repair malformed source registers.
+- Reports flags invalid attendance entries when worker identity, date, attendance status or hours are invalid. The recorded-hours total includes only entries passing those basic checks.
+- Reports flags invalid work-progress records when worker identity, quantities, planned quantity, labour hours or labour cost are invalid. The headline activity count and labour-cost total exclude those invalid entries. The detailed activity table remains a record listing, not a certification.
+- Measured-work percentages shown in the report are bounded to 0–100% to avoid misleading progress displays where entered quantities exceed the entered plan.
+- Added Playwright scenario 50: malformed stock-movement register plus invalid attendance and work-progress records are surfaced as warnings, and the report must leave the complete source workspace unchanged.
+- Scenario 50 is authored only and has not been run in a browser. No browser execution, CI, deployment, merge or billing-dependent workflow was performed.
+- Finance source files and transaction records remain read-only and unmodified.
+- These are basic integrity checks, not a full audit of attendance evidence, worker agreements, measurement certification, stock valuation, or financial accounting.
