@@ -749,4 +749,38 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     expect(records).toEqual({ invoiceCount: 1, allocationCount: 1, amount: 4000, allocated: 2500 });
   });
 
+  test("blocks finance actions when an accepted supplier replacement has no matching stock movement", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierReturns = [{
+        id: "ret-ledger-check", number: "RET-LEDGER-CHECK", receiptId: "grn-1",
+        receiptNumber: "GRN-0001", orderId: "po-1", itemId: "item-1",
+        supplierId: "sup-1", projectId: "p1", quantity: 2,
+        date: "2026-12-03", reason: "Damaged goods", inspector: "Storekeeper"
+      }];
+      c.supplierReplacements = [{
+        id: "rpl-ledger-check", number: "RPL-LEDGER-CHECK",
+        supplierReturnId: "ret-ledger-check", returnNumber: "RET-LEDGER-CHECK",
+        orderId: "po-1", itemId: "item-1", supplierId: "sup-1",
+        deliveredQuantity: 1, acceptedQuantity: 1, rejectedQuantity: 0,
+        quantity: 1, date: "2026-12-04", notes: "Replacement accepted",
+        inspector: "Storekeeper"
+      }];
+      c.stockMovements = [{
+        id: "move-return-ledger-check", itemId: "item-1", quantity: -2,
+        type: "Supplier return", date: "2026-12-03", projectId: "p1",
+        orderId: "po-1", receiptId: "grn-1", receiptNumber: "GRN-0001",
+        supplierReturnId: "ret-ledger-check", returnNumber: "RET-LEDGER-CHECK"
+      }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.locator(".inv-warning")).toContainText("do not reconcile with their stock movements");
+    await expect(page.locator("#inv-form button[type=submit]")).toBeDisabled();
+    await expect(page.locator("#inv-allocation-form button[type=submit]")).toBeDisabled();
+  });
+
 });
