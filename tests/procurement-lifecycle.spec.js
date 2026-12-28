@@ -693,4 +693,32 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     expect(result.returnDate).toBeUndefined();
   });
 
+
+  test("requires a stock movement for every accepted supplier replacement", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierReturns = [{ id: "ret-missing-rpl-move", number: "RET-MISSING-RPL-MOVE",
+        receiptId: "grn-1", receiptNumber: "GRN-0001", orderId: "po-partial",
+        itemId: "item-1", supplierId: "sup-1", projectId: "p1", quantity: 1,
+        date: "2026-12-03", reason: "Replacement movement integrity test", inspector: "Storekeeper" }];
+      c.supplierReplacements = [{ id: "rpl-missing-move", number: "RPL-MISSING-MOVE",
+        supplierReturnId: "ret-missing-rpl-move", returnNumber: "RET-MISSING-RPL-MOVE",
+        orderId: "po-partial", itemId: "item-1", supplierId: "sup-1",
+        deliveredQuantity: 1, acceptedQuantity: 1, rejectedQuantity: 0, quantity: 1,
+        date: "2026-12-04", notes: "Accepted replacement without its stock movement",
+        inspector: "Storekeeper" }];
+      c.stockMovements.push({ id: "ret-missing-rpl-move-stock", itemId: "item-1",
+        quantity: -1, type: "Supplier return", date: "2026-12-03", projectId: "p1",
+        orderId: "po-partial", receiptId: "grn-1", receiptNumber: "GRN-0001",
+        supplierReturnId: "ret-missing-rpl-move", returnNumber: "RET-MISSING-RPL-MOVE" });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="inventory"]').click();
+    await expect(page.locator(".pr-item").filter({ hasText: "Cement" })).toContainText("Reconciliation required");
+  });
+
 });
