@@ -277,3 +277,15 @@ The absence of edit/delete controls protects references by making these master r
 - The report is an index, not a full evidence dossier. It does not verify source-document contents, certify payment, establish contract discharge, or prove the closeout check was performed by an authorized person. Browser-local records remain editable by someone with access to the device storage.
 - Production reporting requires server-side authenticated access, permission-aware project scoping, immutable evidence storage, source document/version references, actor identity, and auditable export controls. PDF/print output remains a convenience view, not a signed or certified report.
 - Finance source files and transaction registers were not changed.
+
+
+## Reports data-quality and reference audit
+
+- Reports now identifies source registers that are not arrays and excludes malformed non-object rows from aggregation rather than allowing those rows to crash report rendering.
+- Added a read-only data-quality section that counts malformed register/row warnings, missing or duplicate record IDs across the inspected registers, project links that do not resolve in the selected workspace, and projects with multiple budget records.
+- Project lifecycle reporting now withholds a budget/headroom figure when more than one budget record matches the project instead of silently using the first match.
+- Milestone outlook now uses only progress updates with a valid ISO date and finite progress value. Progress displayed for the latest valid update is bounded to 0–100%; invalid dates are ignored for forecasting, preventing malformed dates from crashing the report or producing a misleading forecast.
+- Added Playwright scenario 49 for a malformed purchase-order register and duplicate project budgets. It asserts that the report surfaces warnings and leaves source workspace data unchanged.
+- These checks are diagnostic, not a complete schema validator. Some figures can remain partial when warnings exist; the report explicitly warns users not to treat affected figures as complete. No automatic repair is attempted.
+- Finance source files and transaction registers remain unchanged. The Finance registers are read-only inputs to the report.
+- Scenario 49 is authored only and has not been executed in a browser. No CI, deployment, merge or billing-dependent workflow was triggered.
