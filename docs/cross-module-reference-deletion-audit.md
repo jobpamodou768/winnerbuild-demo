@@ -365,3 +365,13 @@ The absence of edit/delete controls protects references by making these master r
 - Existing Finance UI does not currently create settlement links when an obligation is marked Settled. Therefore existing settled records without such links are intentionally reported as evidence gaps, not automatically treated as verified payments or receipts. No cash or obligation record was modified.
 - Added Playwright scenario 59 for duplicate obligation identifiers and unsupported settled status. Scenario authored only; not browser-executed.
 - Finance source module remains unchanged. Shared integrity, Reports and test files passed syntax-only parsing. No CI, deployment, merge or billing-dependent workflow was performed.
+
+
+### Supplier invoice, credit-note and cash-reversal integrity audit
+
+- Supplier invoice register access no longer replaces a malformed existing register with an empty array. Missing optional registers may be initialized, but an existing non-array register is preserved and invoice processing is blocked with a specific integrity warning.
+- Shared cash validation now rejects a reversal entry that is itself reversed. The current cash workflow supports one original entry and one linked opposite-direction reversal; chained reversals are not a supported correction process. This prevents a malformed chain from being treated as a valid reversal history by supplier invoice allocations or cash reporting.
+- Supplier invoice payment allocations continue to count only valid, unreversed Paid cash entries in invoice paid balances. Allocations linked to a valid reversed original payment remain in history but are excluded from paid totals; invalid reversal chains fail the shared cash-ledger validation and block invoice processing.
+- Approved credit notes reduce invoice balance; Pending and Rejected credit notes do not. Approval rechecks the current invoice balance and return/replacement reconciliation before approval. No cash refund or payment is created by a credit note.
+- Added Playwright scenarios 60 and 61 for chained cash reversals and malformed supplier invoice allocation register preservation. These scenarios are authored only and have not been browser-executed.
+- Finance source module and transaction records were not modified. Changes are limited to shared Finance integrity validation, supplier invoice register handling, tests and audit documentation. Syntax-only verification remains pending; no CI, deployment, merge or billing-dependent workflow was run.
