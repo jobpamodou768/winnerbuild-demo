@@ -1163,6 +1163,23 @@ test("reports malformed and duplicate closeout records separately from valid dec
     await expect(page.locator("#panel-reports")).toContainText("Drawing lifecycle project");
   });
 
+  test("malformed finance obligations withhold open balances and flag unsupported settled status", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "obligation-p1", name: "Obligation audit project", status: "Active" }],
+      cashTransactions: [{ id: "obligation-cash-1", direction: "Received", amount: 200, date: "2026-12-05" }],
+      financeObligations: [
+        { id: "obligation-dup", kind: "Receivable", title: "Client balance", amount: 500, status: "Open", projectId: "obligation-p1" },
+        { id: "obligation-dup", kind: "Payable", title: "Supplier balance", amount: 100, status: "Open", projectId: "obligation-p1" },
+        { id: "obligation-settled-unlinked", kind: "Payable", title: "Claimed settled", amount: 200, status: "Settled", projectId: "obligation-p1" }
+      ]
+    });
+    await page.getByRole("button", { name: /Reports/ }).click();
+    await expect(page.locator("#panel-reports")).toContainText("Duplicate finance obligation identifier");
+    await expect(page.locator("#panel-reports")).toContainText("Settled obligation obligation-settled-unlinked has no linked cash settlement evidence");
+    await expect(page.locator("#panel-reports")).toContainText("Open receivables");
+    await expect(page.locator("#panel-reports")).toContainText("Withheld");
+  });
+
   test("reconciliation evidence gaps are disclosed without claiming approval or bank verification", async ({ page }) => {
     await seedWorkspace(page, {
       cashTransactions: [{ id: "evidence-cash-1", direction: "Received", amount: 120, date: "2026-12-05" }],
