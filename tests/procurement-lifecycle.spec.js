@@ -194,7 +194,7 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await page.locator("#pr-r-quantity").fill("6");
     await page.locator("#pr-r-rejected").fill("0");
     await page.locator("#pr-r-date").fill("2026-12-04");
-    await page.locator("#pr-receipt-form button[type=submit]').click();
+    await page.locator("#pr-receipt-form button[type=submit]").click();
     await expect(page.locator("#pr-error")).toContainText("Accepted and rejected deliveries together cannot exceed");
     const result = await page.evaluate(() => {
       const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
