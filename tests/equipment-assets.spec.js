@@ -528,4 +528,32 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
   });
 
 
+
+  test("rejects historical equipment events that violate ownership transition rules", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.equipmentAssets = [{
+        id: "asset-invalid-transition", tag: "WB-INVALID-TRANSITION-001",
+        itemId: "eq-1", orderId: "po-eq", receiptId: "grn-eq",
+        registeredDate: "2026-12-03", ownership: "Leased",
+        condition: "Good", status: "Returned", location: "Lessor depot"
+      }];
+      c.equipmentAssetEvents = [
+        { id: "event-invalid-rental", assetId: "asset-invalid-transition",
+          type: "Rental", date: "2026-12-10", details: "Tampered rental of leased equipment" },
+        { id: "event-invalid-return", assetId: "asset-invalid-transition",
+          type: "Return", date: "2026-12-11", details: "Tampered return after prohibited rental" }
+      ];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="asset-register"]').click();
+    await expect(page.locator(".inv-warning")).toContainText("lifecycle transition that was not permitted");
+    await expect(page.locator("#asset-event-form button[type=submit]")).toBeDisabled();
+  });
+
+
 });
