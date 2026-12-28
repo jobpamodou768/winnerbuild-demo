@@ -123,7 +123,7 @@ The absence of edit/delete controls protects references by making these master r
 
 ## Regression coverage added
 
-`tests/project-reference-integrity.spec.js` contains thirty-five Playwright scenarios:
+`tests/project-reference-integrity.spec.js` contains thirty-eight Playwright scenarios:
 
 1. Project deletion is blocked when a work-progress record references the project.
 2. Renaming a project updates the displayed project label in contract views through the stable project ID.
@@ -196,12 +196,22 @@ The absence of edit/delete controls protects references by making these master r
 - Previously accepted quantities linked to a drawing that is no longer current are displayed as requiring review, and their estimate-transfer action is disabled until rechecked and accepted again. The original quantity snapshot and source references remain unchanged.
 - Two new Playwright scenarios (34–35) cover coordinated-sheet overwrite protection and stale technical quantity handling. They are authored only and have not been executed in a browser.
 
+
+### Drawing register status contract — additional safeguards
+
+- Added `WBGetDrawingRevisionStatus(projectId)`, returning a structured status: `current`, `empty`, or `invalid`, with an explanatory error and a drawing list.
+- The existing `WBGetDrawingRevisions(projectId)` API remains backward-compatible and returns the status API's validated drawing list. Consumers that need to distinguish corruption from an empty register now use the structured status API.
+- Coordinated package status now carries the same status and error, so its summary does not label a corrupt drawing register as simply having no generated package.
+- Technical Workflow displays the drawing-register state and blocks drawing-based quantity creation when register integrity is invalid. Independent site-measurement or other non-drawing source entries remain available.
+- Trade Plan Package displays the explicit status. It does not present a corrupt register as an ordinary empty drawing set; when the register is valid but empty, it explains that drawing-linked site issue must wait for current drawings.
+- Three new Playwright scenarios (36–38) cover valid-empty, invalid-duplicate-ID, and current-revision status responses. They are authored only and have not been executed.
+
 ## Verification boundary
 
 - Source changes and the new test file were committed to the isolated audit branch.
 - Branch comparison is recorded separately after each audit batch; the branch remains isolated from the baseline.
-- The thirty-five Playwright scenarios have **not** been executed in a browser. Drawing-editor and trade-package save guards still have no dedicated runtime scenarios. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
-- The coordinated starter-plan JavaScript module and the 28-scenario Playwright test file passed syntax-only parsing. This is not a substitute for browser execution or behavioural testing.
+- The thirty-eight Playwright scenarios have **not** been executed in a browser. Drawing-editor and trade-package save guards still have no dedicated runtime scenarios. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
+- The coordinated starter-plan, technical-workflow, trade-package JavaScript modules and the 38-scenario Playwright test file passed syntax-only parsing. This is not a substitute for browser execution or behavioural testing.
 - Supplier and inventory master records currently have no edit/delete UI; equipment asset identity fields likewise have no direct edit/delete UI. C-109 now fails closed on duplicate/missing evaluation IDs, quotation IDs or supplier IDs before quote changes/submission. These browser-local guards are not substitutes for backend uniqueness constraints.
 - This is not browser-runtime verification, backend authorization, tenant isolation, immutable audit logging, or production-readiness certification.
 - Finance files were not changed. No merge to `main`, production deployment, or paid build activity was performed.
