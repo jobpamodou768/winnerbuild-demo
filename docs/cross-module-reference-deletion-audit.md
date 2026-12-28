@@ -200,7 +200,7 @@ The absence of edit/delete controls protects references by making these master r
 
 - Source changes and the new test file were committed to the isolated audit branch.
 - Branch comparison is recorded separately after each audit batch; the branch remains isolated from the baseline.
-- The thirty-three Playwright scenarios have **not** been executed in a browser. Drawing-editor and trade-package save guards still have no dedicated runtime scenarios. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
+- The thirty-five Playwright scenarios have **not** been executed in a browser. Drawing-editor and trade-package save guards still have no dedicated runtime scenarios. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
 - The coordinated starter-plan JavaScript module and the 28-scenario Playwright test file passed syntax-only parsing. This is not a substitute for browser execution or behavioural testing.
 - Supplier and inventory master records currently have no edit/delete UI; equipment asset identity fields likewise have no direct edit/delete UI. C-109 now fails closed on duplicate/missing evaluation IDs, quotation IDs or supplier IDs before quote changes/submission. These browser-local guards are not substitutes for backend uniqueness constraints.
 - This is not browser-runtime verification, backend authorization, tenant isolation, immutable audit logging, or production-readiness certification.
