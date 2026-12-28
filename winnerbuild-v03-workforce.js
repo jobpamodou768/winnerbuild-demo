@@ -105,7 +105,9 @@
     if(b.dataset.wf==="edit-worker"){editingWorker=JSON.parse(JSON.stringify(worker(id)));renderWorkers();}
     if(b.dataset.wf==="cancel"){editingWorker=null;renderWorkers();}
     if(b.dataset.wf==="delete-worker"){
-      if(assignments().some(x=>x.workerId===id)||attendance().some(x=>x.workerId===id)||pay().some(x=>x.workerId===id)||progressRecords().some(x=>x.workerId===id)){alert("This worker has linked assignment, attendance, work-progress or pay records. Keep the profile for record integrity; change availability/status instead.");return;}
+      const workerMatches=workers().filter(x=>String(x.id)===String(id));
+      if(workerMatches.length!==1){alert("Worker deletion is blocked because the worker record is missing or duplicated. Reconcile the worker register first.");return;}
+      if(assignments().some(x=>String(x.workerId)===String(id))||attendance().some(x=>String(x.workerId)===String(id))||pay().some(x=>String(x.workerId)===String(id))||progressRecords().some(x=>String(x.workerId)===String(id))){alert("This worker has linked assignment, attendance, work-progress or pay records. Keep the profile for record integrity; change availability/status instead.");return;}
       if(confirm("Delete this worker profile?")){company().workers=workers().filter(x=>x.id!==id);save();render();}
     }
   });
