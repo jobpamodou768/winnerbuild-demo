@@ -330,3 +330,11 @@ The absence of edit/delete controls protects references by making these master r
 - Reports, procurement and test files passed syntax-only parsing. Scenario 53 is authored only and has not been executed in a browser.
 - Reversed cash transactions continue to be handled through the existing Finance effective-cash resolver used by Reports. Finance source files were inspected but not edited. This batch did not modify supplier invoice or financial transaction records.
 - No browser execution, CI, deployment, merge or billing-dependent workflow was performed.
+
+## Finance cash-ledger integrity reporting audit
+
+- Reports now calls the shared Finance cash-ledger validator before presenting cash-derived figures. Missing or malformed cash registers, invalid transaction fields, duplicate IDs and broken/mismatched reversal links are surfaced as cash-ledger integrity warnings.
+- When the cash ledger fails validation, Reports withholds unreversed receipts, unreversed payments, net cash movement, compared/uncompared cash totals and project-level recorded cash outflow/headroom. It no longer presents a misleading zero or includes an invalid reversal pair in these totals.
+- Reconciliation assessments continue to use the shared Finance integrity service and identify stale/legacy periods. The Finance source module and transaction registers were not modified.
+- Added Playwright scenarios 54 and 55 for broken reversal linkage and a malformed cash transaction register. Both assert withholding and source preservation where applicable. Scenarios are authored only; no browser execution was performed.
+- Reports, Finance, shared Finance integrity and test files passed syntax-only parsing. No CI, deployment, merge or billing-dependent workflow was performed.
