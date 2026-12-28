@@ -54,20 +54,29 @@ async function seedEquipmentReceipt(page) {
 }
 
 test.describe("WinnerBuild individual equipment asset lifecycle", () => {
-  test("rejects equipment allocation return dates before the allocation date", async ({ page }) => {
+  test("blocks an equipment allocation return before its issue date", async ({ page }) => {
     await seedEquipmentReceipt(page);
     await page.evaluate(() => {
       const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
       const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
       c.assetAllocations = [{ id: "future-allocation", itemId: "eq-1", quantity: 1,
         person: "Site operator", date: "2026-12-30", projectId: "p1",
-        returned: true, returnDate: "2026-12-29" }];
+        returned: false }];
       localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
     });
     await page.reload();
     await page.getByRole("button", { name: /Procurement/ }).click();
-    await page.locator('[data-pr-tab="asset-register"]').click();
-    await expect(page.getByText(/allocation or asset history is inconsistent/i)).toBeVisible();
+    await page.locator('[data-pr-tab="allocations"]').click();
+    page.on("dialog", dialog => dialog.accept());
+    await page.getByRole("button", { name: "Record return" }).click();
+    await expect(page.locator("#pr-error")).toContainText("cannot precede the equipment allocation date");
+    const allocation = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.assetAllocations[0];
+    });
+    expect(allocation.returned).toBe(false);
+    expect(allocation.returnDate).toBeUndefined();
   });
 
 
