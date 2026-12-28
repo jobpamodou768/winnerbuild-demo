@@ -26,19 +26,19 @@
 
 Previously, the Projects module removed a project from `company().projects` without checking the other module records. This could leave dangling `projectId` or `sourceProjectId` values in contracts, budgets, cash entries, workforce, estimates, procurement, drawings, schedule, technical records and other workspace data.
 
-The project deletion path now recursively scans the selected company workspace for those reference fields (excluding the owning project register) and blocks deletion when references exist. It reports the affected record groups and makes no changes. Missing or duplicate project IDs also fail closed.
+The project deletion path now recursively scans the selected company workspace for those reference fields (excluding the owning project register) and blocks deletion when references exist. It reports the affected record groups and makes no changes. Project detail/edit lookup and deletion fail closed when the project ID is missing or duplicated.
 
 ### 2. Estimate deletion could break Procurement links — fixed on audit branch
 
-Previously, an estimate could be deleted even when a purchase order or stock movement retained its `estimateId`. The estimate deletion path now scans other company-owned records for `estimateId` and `sourceEstimateId` references and blocks deletion until dependent records are resolved in their owning modules.
+Previously, an estimate could be deleted even when a purchase order or stock movement retained its `estimateId`. Estimate edit and deletion now scan other company-owned records for `estimateId` and `sourceEstimateId` references and block changes until dependent records are resolved in their owning modules. This protects purchase-order line indexes and the saved source snapshot from silent changes. Estimate lookups also fail closed for missing or duplicate IDs.
 
 ### 3. Worker deletion omitted work-progress records — fixed on audit branch
 
-Previously, worker deletion checked assignments, attendance and pay records but omitted `workProgressRecords`. The guard now includes work-progress references.
+Previously, worker deletion checked assignments, attendance and pay records but omitted `workProgressRecords`. The guard now includes work-progress references and fails closed if the worker ID is missing or duplicated.
 
 ### 4. Contract project labels could become stale after project rename — fixed on audit branch
 
-Contract views previously displayed the saved `projectName` snapshot. Contract list and detail views now resolve the current project name from the contract's `projectId`, without rewriting contract records or transferring ownership of contract data to the Projects module.
+Contract views previously displayed the saved `projectName` snapshot. Contract list and detail views now resolve the current project name from the contract's `projectId`, without rewriting contract records or transferring ownership of contract data to the Projects module. Client and contract record lookup also rejects ambiguous duplicate IDs.
 
 ## Existing protections retained
 
@@ -57,7 +57,8 @@ Contract views previously displayed the saved `projectName` snapshot. Contract l
 1. Project deletion is blocked when a work-progress record references the project.
 2. Renaming a project updates the displayed project label in contract views through the stable project ID.
 3. Estimate deletion is blocked when a purchase order references the estimate.
-4. Worker deletion is blocked when a work-progress record references the worker.
+4. Estimate editing is blocked when a purchase order depends on its saved estimate snapshot.
+5. Worker deletion is blocked when a work-progress record references the worker.
 
 ## Verification boundary
 
