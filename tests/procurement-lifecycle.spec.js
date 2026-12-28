@@ -776,4 +776,47 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     expect(result).toEqual({ returns: 0, returnMovements: 0 });
   });
 
+
+  test("blocks a replacement inspection dated before an earlier replacement delivery", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierReturns = [{ id: "ret-rpl-date", number: "RET-RPL-DATE",
+        receiptId: "grn-1", receiptNumber: "GRN-0001", orderId: "po-partial",
+        itemId: "item-1", supplierId: "sup-1", projectId: "p1", quantity: 1,
+        date: "2026-12-03", reason: "Replacement chronology test", inspector: "Storekeeper" }];
+      c.supplierReplacements = [{ id: "rpl-first-date", number: "RPL-FIRST-DATE",
+        supplierReturnId: "ret-rpl-date", returnNumber: "RET-RPL-DATE",
+        orderId: "po-partial", itemId: "item-1", supplierId: "sup-1",
+        deliveredQuantity: 1, acceptedQuantity: 0, rejectedQuantity: 1, quantity: 0,
+        date: "2026-12-05", notes: "First delivery rejected", inspector: "Storekeeper",
+        rejectionReason: "Damaged on arrival" }];
+      c.stockMovements.push({ id: "ret-rpl-date-move", itemId: "item-1",
+        quantity: -1, type: "Supplier return", date: "2026-12-03", projectId: "p1",
+        orderId: "po-partial", receiptId: "grn-1", receiptNumber: "GRN-0001",
+        supplierReturnId: "ret-rpl-date", returnNumber: "RET-RPL-DATE" });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="returns"]').click();
+    await page.locator("#pr-replacement-return").selectOption("ret-rpl-date");
+    await page.locator("#pr-replacement-quantity").fill("1");
+    await page.locator("#pr-replacement-accepted").fill("1");
+    await page.locator("#pr-replacement-rejected").fill("0");
+    await page.locator("#pr-replacement-date").fill("2026-12-04");
+    await page.locator("#pr-replacement-inspector").fill("Storekeeper");
+    await page.locator("#pr-replacement-notes").fill("Second delivery chronology test");
+    await page.locator("#pr-replacement-form button[type=submit]").click();
+    await expect(page.locator("#pr-replacement-error")).toContainText("cannot be dated before an earlier replacement");
+    const result = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return { replacements: c.supplierReplacements.length,
+        replacementMovements: c.stockMovements.filter(m => m.type === "Supplier replacement").length };
+    });
+    expect(result).toEqual({ replacements: 1, replacementMovements: 0 });
+  });
+
 });
