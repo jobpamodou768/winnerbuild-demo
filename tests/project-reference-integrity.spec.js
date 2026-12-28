@@ -1124,4 +1124,27 @@ test("reports malformed and duplicate closeout records separately from valid dec
     expect(after).toBe(before);
   });
 
+
+  test("reports inventory, attendance and measured-work integrity warnings without repairing source records", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "report-ops-p1", name: "Operations integrity project", status: "Active" }],
+      workers: [{ id: "report-ops-worker", name: "Demo worker", trade: "Mason" }],
+      inventoryItems: [],
+      stockMovements: { malformed: true },
+      attendance: [
+        { id: "report-attendance-bad", workerId: "missing-worker", projectId: "report-ops-p1", date: "not-a-date", status: "Present", hours: 40 }
+      ],
+      workProgressRecords: [
+        { id: "report-progress-bad", projectId: "report-ops-p1", workerId: "missing-worker", quantity: -2, plannedQuantity: 0, labourHours: 30, labourCost: -50 }
+      ]
+    });
+    const before = await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("winnerbuild_demo_v1")).companies[0]));
+    await page.getByRole("button", { name: /Reports/ }).click();
+    await expect(page.locator("#panel-reports")).toContainText("Invalid inventory balances");
+    await expect(page.locator("#panel-reports")).toContainText("Invalid attendance records");
+    await expect(page.locator("#panel-reports")).toContainText("Invalid work-progress records");
+    const after = await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("winnerbuild_demo_v1")).companies[0]));
+    expect(after).toBe(before);
+  });
+
 });
