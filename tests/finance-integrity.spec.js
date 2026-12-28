@@ -50,6 +50,21 @@ test.describe("WinnerBuild finance integrity", () => {
     expect(result.brokenReversal.join(" ")).toContain("invalid reversal link");
   });
 
+  test("rejects sub-cent and fractional-cent cash amounts before snapshot rounding", async ({ page }) => {
+    const result = await page.evaluate(() => {
+      const subCent = [{ id: "sub-cent", direction: "Received", amount: 0.001, date: "2026-01-01" }];
+      const fractionalCent = [{ id: "fractional-cent", direction: "Paid", amount: 1.005, date: "2026-01-01" }];
+      return {
+        subCentIssues: WBFinanceIntegrity.validateCash(subCent),
+        fractionalCentIssues: WBFinanceIntegrity.validateCash(fractionalCent),
+        build: WBFinanceIntegrity.build(subCent, "2026-01-01", "2026-01-31", 0, 0)
+      };
+    });
+    expect(result.subCentIssues.join(" ")).toContain("whole cents");
+    expect(result.fractionalCentIssues.join(" ")).toContain("whole cents");
+    expect(result.build.ok).toBe(false);
+  });
+
   test("accepts a correctly linked reversal exactly once", async ({ page }) => {
     const issues = await page.evaluate(() => {
       const original = { id: "paid-1", direction: "Paid", amount: 80, date: "2026-01-01", reversedBy: "reverse-1" };
