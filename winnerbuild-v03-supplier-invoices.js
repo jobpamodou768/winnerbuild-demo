@@ -44,7 +44,7 @@ function validHistory(){
  const cashIssues=window.WBFinanceIntegrity.validateCash(cash());if(cashIssues.length)return "Cash reversal history is invalid: "+cashIssues[0];
  const ids=new Set(), refs=new Set();
  for(const i of invoices()){
-  if(!i.id||ids.has(i.id)||!supplier(i.supplierId)||!order(i.orderId)||!validDate(i.invoiceDate)||i.dueDate&&(!validDate(i.dueDate)||i.dueDate<i.invoiceDate)||!window.WBFinanceIntegrity.validCentsAmount(i.amount)||!String(i.reference||"").trim()||order(i.orderId).supplierId!==i.supplierId||order(i.orderId).itemId!==i.itemId||!Number.isFinite(acceptedForOrder(order(i.orderId))))return "An existing invoice has a duplicate ID or invalid supplier, order, date, reference, amount or accepted-delivery link.";
+  if(!i.id||ids.has(i.id)||!supplier(i.supplierId)||!order(i.orderId)||!validDate(i.invoiceDate)||i.invoiceDate<order(i.orderId).date||i.dueDate&&(!validDate(i.dueDate)||i.dueDate<i.invoiceDate)||!window.WBFinanceIntegrity.validCentsAmount(i.amount)||!String(i.reference||"").trim()||order(i.orderId).supplierId!==i.supplierId||order(i.orderId).itemId!==i.itemId||!Number.isFinite(acceptedForOrder(order(i.orderId))))return "An existing invoice has a duplicate ID or invalid supplier, order, date, reference, amount or accepted-delivery link.";
   const key=i.supplierId+"|"+String(i.reference).trim().toLowerCase();if(refs.has(key))return "Duplicate supplier invoice references exist. Reconcile the invoice register before continuing.";ids.add(i.id);refs.add(key);
  }
  const creditIds=new Set(),creditRefs=new Set();
@@ -117,7 +117,7 @@ panel.addEventListener("submit",e=>{
  if(f.id==="inv-form"){
   e.preventDefault();const error=$("inv-error"),problem=validHistory();if(problem){error.textContent=problem;return;}
   const o=order($("inv-order").value),reference=$("inv-reference").value.trim(),invoiceDate=$("inv-date").value,dueDate=$("inv-due").value,amount=Number($("inv-amount").value);
-  if(!o||!supplier(o.supplierId)||!item(o.itemId)||!validDate(invoiceDate)||(dueDate&&!validDate(dueDate))||dueDate&&dueDate<invoiceDate||!reference||!window.WBFinanceIntegrity.validCentsAmount(amount)){error.textContent="Check the purchase order, invoice reference, dates and positive amount.";return;}
+  if(!o||!supplier(o.supplierId)||!item(o.itemId)||!validDate(invoiceDate)||invoiceDate<o.date||(dueDate&&!validDate(dueDate))||dueDate&&dueDate<invoiceDate||!reference||!window.WBFinanceIntegrity.validCentsAmount(amount)){error.textContent="Invoice date cannot precede the linked purchase order date. Enter a valid invoice date after the order was issued.";return;}
   if(invoices().some(i=>i.supplierId===o.supplierId&&String(i.reference||"").trim().toLowerCase()===reference.toLowerCase())){error.textContent="This supplier invoice reference already exists. Review the existing invoice instead of duplicating it.";return;}
   const accepted=acceptedForOrder(o),already=invoices().filter(i=>i.orderId===o.id).reduce((n,i)=>n+cents(i.amount),0),requested=cents(amount);
   if(!window.WBFinanceIntegrity.validCentsAmount(amount)||requested>accepted-already){error.textContent="Invoice amount exceeds the value of accepted deliveries that have not yet been invoiced.";return;}
