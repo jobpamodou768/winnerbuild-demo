@@ -124,9 +124,9 @@
     const contracts=linked("contracts");unique("Contracts",contracts);contracts.filter(x=>["Signed","Active"].includes(x.status)).forEach(x=>issues.push("Contract still has an active contractual status: "+(x.title||x.id)+"."));
     const obligations=linked("financeObligations");unique("Finance obligations",obligations);obligations.filter(x=>x.status==="Open").forEach(x=>issues.push("Open finance obligation remains: "+(x.title||x.id)+" ("+x.kind+")."));
     const invoices=linked("supplierInvoices");unique("Supplier invoices",invoices);
-    const invoiceAllocations=rows("supplierInvoiceAllocations"),credits=rows("supplierCreditNotes"),cash=rows("cashTransactions");
+    const invoiceAllocations=rows("supplierInvoiceAllocations"),credits=rows("supplierCreditNotes"),cash=rows("cashTransactions");unique("Supplier invoice allocations",invoiceAllocations);unique("Supplier credit notes",credits);unique("Cash transactions",cash);
     const returns=linked("supplierReturns");unique("Supplier returns",returns);
-    const replacements=rows("supplierReplacements");
+    const replacements=rows("supplierReplacements");unique("Supplier replacements",replacements);
     returns.forEach(r=>{
       const po=rows("purchaseOrders").filter(o=>o&&o.id===r.orderId);
       const qty=Number(r.quantity),price=po.length===1?Number(po[0].unitPrice):NaN;
@@ -137,6 +137,7 @@
       if(!Number.isFinite(accepted)||!Number.isFinite(credited)||resolved+1<value)issues.push("Supplier return remains unresolved: "+(r.number||r.id)+" (replacement or approved credit still outstanding).");
     });
     invoices.forEach(inv=>{
+      if(credits.some(x=>x&&x.invoiceId===inv.id&&x.approvalStatus==="Pending"))issues.push("Supplier invoice "+(inv.reference||inv.id)+" has a pending supplier credit note.");
       const invPayments=invoiceAllocations.filter(a=>a&&a.invoiceId===inv.id);
       let paid=0,invalidPayment=false;
       invPayments.forEach(a=>{const tx=cash.filter(x=>x&&x.id===a.cashTransactionId);if(tx.length!==1||tx[0].direction!=="Paid"||tx[0].reversalOf||tx[0].reversedBy||!Number.isFinite(Number(a.amount))||Number(a.amount)<=0){invalidPayment=true;return;}paid+=Math.round(Number(a.amount)*100);});
