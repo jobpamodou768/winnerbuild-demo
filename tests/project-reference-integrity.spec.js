@@ -679,4 +679,66 @@ test("blocks technical quantity creation when existing technical record IDs are 
     expect(result).toEqual({ corrupted: true });
   });
 
+
+  test("current drawing resolver excludes superseded revisions and returns only the latest active set", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "drawing-current-p1", name: "Drawing current project" }],
+      buildingDesigns: [{ id: "WBD-drawing-current-p1", projectId: "drawing-current-p1", revision: 2 }],
+      drawingSheets: [
+        { id: "drawing-r1", projectId: "drawing-current-p1", designId: "WBD-drawing-current-p1", designRevision: 1, drawingNo: "A-101", revision: "R1", packageState: "Superseded", status: "Superseded" },
+        { id: "drawing-r2", projectId: "drawing-current-p1", designId: "WBD-drawing-current-p1", designRevision: 2, drawingNo: "A-101", revision: "R2", packageState: "Generated coordination concept — professional review required", status: "Generated" },
+        { id: "drawing-r2b", projectId: "drawing-current-p1", designId: "WBD-drawing-current-p1", designRevision: 2, drawingNo: "S-001", revision: "R2", packageState: "Requires project input", status: "Draft" }
+      ]
+    });
+    const result = await page.evaluate(() => ({
+      ids: window.WBGetDrawingRevisions("drawing-current-p1").map(x => x.id),
+      status: window.WBGetCoordinatedPackageStatus("drawing-current-p1")
+    }));
+    expect(result.ids).toEqual(["drawing-r2", "drawing-r2b"]);
+    expect(result.status.designRevision).toBe(2);
+    expect(result.status.sheetCount).toBe(2);
+    expect(result.status.superseded).toBe(1);
+  });
+
+  test("current drawing resolver fails closed on duplicate sheet IDs", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "drawing-duplicate-p1", name: "Duplicate drawing ID project" }],
+      buildingDesigns: [{ id: "WBD-drawing-duplicate-p1", projectId: "drawing-duplicate-p1", revision: 1 }],
+      drawingSheets: [
+        { id: "same-sheet-id", projectId: "drawing-duplicate-p1", designId: "WBD-drawing-duplicate-p1", designRevision: 1, drawingNo: "A-101", revision: "R1", packageState: "Generated" },
+        { id: "same-sheet-id", projectId: "drawing-duplicate-p1", designId: "WBD-drawing-duplicate-p1", designRevision: 1, drawingNo: "S-001", revision: "R1", packageState: "Generated" }
+      ]
+    });
+    const result = await page.evaluate(() => window.WBGetDrawingRevisions("drawing-duplicate-p1"));
+    expect(result).toEqual([]);
+  });
+
+  test("current drawing resolver fails closed on duplicate drawing numbers within a revision", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "drawing-number-p1", name: "Duplicate drawing number project" }],
+      buildingDesigns: [{ id: "WBD-drawing-number-p1", projectId: "drawing-number-p1", revision: 1 }],
+      drawingSheets: [
+        { id: "sheet-number-1", projectId: "drawing-number-p1", designId: "WBD-drawing-number-p1", designRevision: 1, drawingNo: "A-101", revision: "R1", packageState: "Generated" },
+        { id: "sheet-number-2", projectId: "drawing-number-p1", designId: "WBD-drawing-number-p1", designRevision: 1, drawingNo: " a-101 ", revision: "R1", packageState: "Generated" }
+      ]
+    });
+    const result = await page.evaluate(() => window.WBGetDrawingRevisions("drawing-number-p1"));
+    expect(result).toEqual([]);
+  });
+
+  test("current drawing resolver rejects sheets whose design identity disagrees with the saved building design", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "drawing-design-p1", name: "Design identity project" }],
+      buildingDesigns: [{ id: "WBD-drawing-design-p1", projectId: "drawing-design-p1", revision: 2 }],
+      drawingSheets: [{
+        id: "sheet-wrong-design", projectId: "drawing-design-p1",
+        designId: "WBD-some-other-project", designRevision: 2,
+        drawingNo: "A-101", revision: "R2", packageState: "Generated",
+        generatedFrom: { designId: "WBD-some-other-project" }
+      }]
+    });
+    const result = await page.evaluate(() => window.WBGetDrawingRevisions("drawing-design-p1"));
+    expect(result).toEqual([]);
+  });
+
 });
