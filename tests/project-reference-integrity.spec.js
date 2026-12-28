@@ -652,4 +652,31 @@ test("blocks technical quantity creation when existing technical record IDs are 
     expect(result[0].status).toBe("Issued");
   });
 
+
+  test("does not replace a malformed building-design register during a save", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "malformed-design-p1", name: "Malformed design register project" }],
+      buildingDesigns: { corrupted: true }
+    });
+    await page.locator('[data-panel="drawings"]').click();
+    await page.locator("#wbcsSaveRooms").click();
+    await expect(page.locator("#wbcsStatus")).toContainText("Building-design register has an invalid structure");
+    const result = await page.evaluate(() => window.company().buildingDesigns);
+    expect(result).toEqual({ corrupted: true });
+  });
+
+  test("does not replace a malformed drawing-sheet register during generation", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "malformed-sheets-p1", name: "Malformed sheet register project" }],
+      buildingDesigns: [],
+      drawingSheets: { corrupted: true }
+    });
+    await page.locator('[data-panel="drawings"]').click();
+    page.once("dialog", dialog => dialog.accept());
+    await page.locator("#wbcsGenerate").click();
+    await expect(page.locator("#wbcsStatus")).toContainText("Drawing-sheet register has an invalid structure");
+    const result = await page.evaluate(() => window.company().drawingSheets);
+    expect(result).toEqual({ corrupted: true });
+  });
+
 });
