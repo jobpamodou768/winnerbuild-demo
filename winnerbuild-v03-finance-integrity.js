@@ -8,7 +8,8 @@ const validDate=s=>{
  return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===s;
 };
 const cents=n=>Math.round(Number(n)*100);
-const validCentsAmount=(n,allowZero=false)=>{if(n===null||n===undefined||n==="")return false;const value=Number(n),rounded=cents(value);return Number.isFinite(value)&&Number.isSafeInteger(rounded)&&(allowZero?rounded>=0:rounded>0)&&Math.abs(value*100-rounded)<=1e-7;};
+const validCentsValue=n=>{if(n===null||n===undefined||n==="")return false;const value=Number(n),rounded=cents(value);return Number.isFinite(value)&&Number.isSafeInteger(rounded)&&Math.abs(value*100-rounded)<=1e-7;};
+const validCentsAmount=(n,allowZero=false)=>validCentsValue(n)&&(allowZero?Number(n)>=0:Number(n)>0);
 function validateCash(rows){
  const issues=[],ids=new Map(),byId=new Map();
  rows.forEach((x,i)=>{
@@ -90,7 +91,7 @@ function build(rows,start,end,opening,closing){
  const issues=validateCash(rows);
  if(issues.length)return {ok:false,issues};
  if(!validDate(start)||!validDate(end)||start>end)return {ok:false,issues:["Enter a valid chronological reconciliation period."]};
- if(!Number.isFinite(opening)||!Number.isFinite(closing))return {ok:false,issues:["Opening and closing balances must be valid finite numbers."]};
+ if(!validCentsValue(opening)||!validCentsValue(closing))return {ok:false,issues:["Opening and closing balances must use valid whole-cent amounts."]};
  const snap=snapshot(rows,start,end);
  const received=snap.filter(x=>x.direction==="Received").reduce((s,x)=>s+x.amount,0)/100;
  const paid=snap.filter(x=>x.direction==="Paid").reduce((s,x)=>s+x.amount,0)/100;
@@ -100,5 +101,5 @@ function build(rows,start,end,opening,closing){
   status:Math.abs(difference)<0.01?"Matched":"Difference found",
   transactionIds:snap.map(x=>x.id),transactionSnapshot:snap};
 }
-window.WBFinanceIntegrity={validDate,validCentsAmount,validateCash,effectiveCash,assess,latestPeriods,build};
+window.WBFinanceIntegrity={validDate,validCentsValue,validCentsAmount,validateCash,effectiveCash,assess,latestPeriods,build};
 })();
