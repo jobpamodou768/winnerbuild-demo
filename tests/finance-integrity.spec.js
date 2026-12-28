@@ -65,6 +65,17 @@ test.describe("WinnerBuild finance integrity", () => {
     expect(result.build.ok).toBe(false);
   });
 
+  test("exposes exact whole-cent validation for shared finance modules", async ({ page }) => {
+    const result = await page.evaluate(() => ({
+      cent: WBFinanceIntegrity.validCentsAmount(0.01),
+      subCent: WBFinanceIntegrity.validCentsAmount(0.001),
+      fractionalCent: WBFinanceIntegrity.validCentsAmount(1.005),
+      zeroAllowed: WBFinanceIntegrity.validCentsAmount(0, true),
+      zeroRejected: WBFinanceIntegrity.validCentsAmount(0)
+    }));
+    expect(result).toEqual({ cent: true, subCent: false, fractionalCent: false, zeroAllowed: true, zeroRejected: false });
+  });
+
   test("accepts a correctly linked reversal exactly once", async ({ page }) => {
     const issues = await page.evaluate(() => {
       const original = { id: "paid-1", direction: "Paid", amount: 80, date: "2026-01-01", reversedBy: "reverse-1" };
