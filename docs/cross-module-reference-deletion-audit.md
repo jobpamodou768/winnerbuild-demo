@@ -64,6 +64,13 @@ The absence of edit/delete controls protects references by making these master r
 
 
 
+### Drawing editor workspace and sheet identity — additional safeguard
+
+- Review found that an unsaved drawing could remain in the editor's in-memory state after a company workspace switch was cancelled. The Save action previously relied on the remembered project ID and could therefore attempt to write the old drawing into the newly active company workspace.
+- Drawing-sheet saves now fail closed unless the editor's remembered company ID matches the currently selected company, the selected project ID resolves exactly once, and an existing sheet ID resolves exactly once.
+- Existing sheet updates are blocked if the sheet belongs to a different project. New sheet creation is blocked if its generated ID already exists. No existing drawing sheet or drawing revision was deleted or rewritten by this safeguard.
+- This is a browser-local guard. Company switching, duplicate/corrupt record states and save blocking still require browser execution; no runtime test has been run in this batch.
+
 ### Company workspace isolation — fourth batch
 
 - The main workspace resolver no longer silently falls back to the first company when the active company ID is missing or ambiguous. It returns a non-persistent unavailable-workspace placeholder instead of exposing another company's records.
@@ -132,14 +139,14 @@ The absence of edit/delete controls protects references by making these master r
 
 - Source changes and the new test file were committed to the isolated audit branch.
 - Branch comparison is recorded separately after each audit batch; the branch remains isolated from the baseline.
-- The eighteen Playwright scenarios have **not** been executed in a browser. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
+- The eighteen Playwright scenarios have **not** been executed in a browser. The drawing-editor save guard in this batch has no new runtime scenario yet. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
 - Supplier and inventory master records currently have no edit/delete UI; equipment asset identity fields likewise have no direct edit/delete UI. C-109 now fails closed on duplicate/missing evaluation IDs, quotation IDs or supplier IDs before quote changes/submission. These browser-local guards are not substitutes for backend uniqueness constraints.
 - This is not browser-runtime verification, backend authorization, tenant isolation, immutable audit logging, or production-readiness certification.
 - Finance files were not changed. No merge to `main`, production deployment, or paid build activity was performed.
 
 ## Remaining audit work
 
-- Continue the remaining module-by-module review of edit/update paths for stable IDs and dependent snapshots, especially supplier/item/worker references.
+- Continue the remaining module-by-module review of edit/update paths for stable IDs and dependent snapshots, including generated drawing IDs, technical-record creation IDs, and any remaining design-package update paths.
 - Procurement regression coverage for missing supplier/item references and a receipt/order supplier mismatch has been added; browser execution remains pending.
 - Keep the current JSON export clearly labelled as an all-workspace local demo export. Do not add import or imply company-scoped backup/restore until owner permissions, scope selection, validation, conflict handling and audit behaviour are designed and tested.
 - Keep destructive actions fail-closed; prefer status transitions or retained history for records with operational or financial dependencies.
