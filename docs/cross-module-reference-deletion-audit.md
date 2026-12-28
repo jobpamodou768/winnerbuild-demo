@@ -302,3 +302,13 @@ The absence of edit/delete controls protects references by making these master r
 - Scenario 50 is authored only and has not been run in a browser. No browser execution, CI, deployment, merge or billing-dependent workflow was performed.
 - Finance source files and transaction records remain read-only and unmodified.
 - These are basic integrity checks, not a full audit of attendance evidence, worker agreements, measurement certification, stock valuation, or financial accounting.
+
+## Reports purchase-order lifecycle value audit
+
+- The Reports purchase-order value total previously excluded Cancelled orders but still included Draft orders. Draft orders are not issued commitments and could inflate the displayed purchase-order value.
+- The report now includes only orders in Ordered, Partially received, Received or Closed states in the purchase-order value total. Draft and Cancelled orders remain visible in the overall order count, but are excluded from the value total.
+- The metric note now states the included lifecycle states and explicitly identifies the Draft and Cancelled exclusions. Project-level open commitment remains separately limited to Ordered and Partially received orders and is calculated from unreceived quantity; received/closed order history is not treated as outstanding commitment.
+- Added Playwright scenario 51 to cover Draft, Cancelled, Ordered, Partially received, Received and Closed order states, and to assert the displayed value excludes Draft and Cancelled orders.
+- Reports, procurement, Finance, supplier-invoice and test source files passed syntax-only parsing after this batch. Scenario 51 is authored only and has not been executed in a browser.
+- Finance source files and transaction records remain unchanged. No browser execution, CI, deployment, merge or billing-dependent workflow was performed.
+- The audit branch remains isolated and is 119 commits ahead, 0 behind integration/winnerbuild-master at this comparison. This is not a merge or production-readiness claim.
