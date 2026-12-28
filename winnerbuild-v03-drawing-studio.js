@@ -21,6 +21,22 @@ const style=document.createElement("style");style.textContent=`
 `;document.head.appendChild(style);
 const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const all=()=>{const c=window.company();if(!Array.isArray(c.drawings))c.drawings=[];return c.drawings;};
+function flagEstimatesForSupersededDrawing(projectId,drawingNo,currentDrawingId){
+ const rows=all(),oldIds=new Set(rows.filter(d=>d&&d.projectId===projectId&&String(d.drawingNo||"").toLowerCase()===String(drawingNo||"").toLowerCase()&&d.id!==currentDrawingId).map(d=>d.id));
+ if(!oldIds.size)return;
+ const company=window.company(),affected=new Set();
+ (company.technicalRecords||[]).forEach(record=>{
+  if(record&&oldIds.has(record.drawingId)){record.estimateReviewStatus="Review required";record.estimateReviewReason="Linked drawing revision was superseded.";affected.add(record.id);}
+ });
+ if(!affected.size)return;
+ (company.estimates||[]).forEach(estimate=>{
+  if((estimate.items||[]).some(line=>affected.has(line.sourceId))){
+   estimate.sourceReviewRequired=true;estimate.sourceReviewReason="A linked drawing revision was superseded. Recheck the technical quantities.";
+   estimate.procurementApprovedAt="";estimate.procurementApprovalNote="";
+  }
+ });
+}
+
 let filterProject="";
 const statuses=["Draft","For review","Approved for construction","Superseded"];
 function projectOptions(){return (window.company().projects||[]).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("")||'<option value="">No projects available</option>';}
@@ -69,7 +85,7 @@ panel.addEventListener("submit",e=>{
  const latest=existing.sort((a,b)=>(b.created||"").localeCompare(a.created||""))[0];
  const d={id:"WBD-"+Date.now().toString(36).toUpperCase(),projectId,drawingNo:number,revision,title,discipline:document.getElementById("wbDrawDiscipline").value,issueDate:document.getElementById("wbDrawDate").value,status:document.getElementById("wbDrawStatus").value,fileName:document.getElementById("wbDrawFile").value.trim(),fileUrl:safeUrl(url),notes:document.getElementById("wbDrawNotes").value.trim(),created:new Date().toISOString(),supersedes:latest?latest.id:""};
  if(latest&&latest.status!=="Superseded"){latest.previousStatus=latest.status;latest.status="Superseded";latest.supersededBy=revision;latest.supersededAt=d.created;}
- all().push(d);window.save();filterProject=projectId;resetForm();render();message.textContent="New drawing revision saved. Previous revision history retained.";
+ all().push(d);flagEstimatesForSupersededDrawing(projectId,number,d.id);window.save();filterProject=projectId;resetForm();render();message.textContent="New drawing revision saved. Previous revision history retained.";
 });
 window.WBSyncGeneratedDrawingSheets=function(sheets){
  const rows=all();
@@ -77,6 +93,7 @@ window.WBSyncGeneratedDrawingSheets=function(sheets){
   if(!sheet||!sheet.id||rows.some(x=>x.generatedSheetId===sheet.id))return;
   rows.filter(x=>x.projectId===sheet.projectId&&x.generatedDesignId===sheet.designId&&String(x.drawingNo||"").toLowerCase()===String(sheet.drawingNo).toLowerCase()&&x.status!=="Superseded").forEach(x=>{x.previousStatus=x.status;x.status="Superseded";x.supersededBy=sheet.revision;x.supersededAt=new Date().toISOString();});
   rows.push({id:"WBD-GEN-"+sheet.id,projectId:sheet.projectId,drawingNo:sheet.drawingNo,revision:sheet.revision,title:sheet.title,discipline:sheet.discipline||"Architectural",issueDate:"",status:"Draft",fileName:"",fileUrl:"",notes:"Generated from coordinated building design "+sheet.designId+" · design revision "+sheet.designRevision+". "+(sheet.missingInputs||[]).join(" "),created:sheet.updated||new Date().toISOString(),generatedSheetId:sheet.id,generatedDesignId:sheet.designId,generatedDesignRevision:sheet.designRevision});
+  flagEstimatesForSupersededDrawing(sheet.projectId,sheet.drawingNo,"WBD-GEN-"+sheet.id);
  });
  if(typeof window.save==="function")window.save();
  render();
