@@ -123,7 +123,7 @@ The absence of edit/delete controls protects references by making these master r
 
 ## Regression coverage added
 
-`tests/project-reference-integrity.spec.js` contains thirty-two Playwright scenarios:
+`tests/project-reference-integrity.spec.js` contains thirty-three Playwright scenarios:
 
 1. Project deletion is blocked when a work-progress record references the project.
 2. Renaming a project updates the displayed project label in contract views through the stable project ID.
@@ -157,6 +157,7 @@ The absence of edit/delete controls protects references by making these master r
 30. The shared current-drawing resolver fails closed on duplicate drawing-sheet IDs.
 31. The shared current-drawing resolver fails closed on duplicate drawing numbers within a revision.
 32. The shared current-drawing resolver rejects drawing sheets whose design identity disagrees with the saved building design.
+33. The shared current-drawing resolver rejects a drawing-sheet ID duplicated across different projects.
 
 ## Coordinated starter-plan generator safeguards
 
@@ -175,6 +176,7 @@ The absence of edit/delete controls protects references by making these master r
 
 - The coordinated starter-plan module now exposes one shared `WBGetDrawingRevisions(projectId)` resolver for downstream modules. It requires an unambiguous project/design register, stable unique sheet IDs, valid revision metadata, consistent design identity and unique drawing numbers in the current revision.
 - The resolver excludes records marked superseded by either package state or workflow status, and returns only the highest active design revision. Ambiguous or malformed drawing data returns no selectable current drawings.
+- Drawing-sheet IDs are checked across the entire local company workspace, not only within the selected project, so cross-project ID collisions fail closed.
 - `WBGetCoordinatedPackageStatus` now derives its active sheet count and revision from the same resolver, so summary counts cannot independently treat superseded records as current.
 - Estimating now requires exactly one current drawing match for linked technical source lines during save and procurement-approval checks; a stale or ambiguous drawing reference blocks the operation.
 - Procurement's existing source-review checks consume the shared current-drawing resolver and therefore reject old drawing references when validating linked purchase orders, consumption and source movements.
@@ -185,7 +187,7 @@ The absence of edit/delete controls protects references by making these master r
 
 - Source changes and the new test file were committed to the isolated audit branch.
 - Branch comparison is recorded separately after each audit batch; the branch remains isolated from the baseline.
-- The thirty-two Playwright scenarios have **not** been executed in a browser. Drawing-editor and trade-package save guards still have no dedicated runtime scenarios. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
+- The thirty-three Playwright scenarios have **not** been executed in a browser. Drawing-editor and trade-package save guards still have no dedicated runtime scenarios. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
 - The coordinated starter-plan JavaScript module and the 28-scenario Playwright test file passed syntax-only parsing. This is not a substitute for browser execution or behavioural testing.
 - Supplier and inventory master records currently have no edit/delete UI; equipment asset identity fields likewise have no direct edit/delete UI. C-109 now fails closed on duplicate/missing evaluation IDs, quotation IDs or supplier IDs before quote changes/submission. These browser-local guards are not substitutes for backend uniqueness constraints.
 - This is not browser-runtime verification, backend authorization, tenant isolation, immutable audit logging, or production-readiness certification.
