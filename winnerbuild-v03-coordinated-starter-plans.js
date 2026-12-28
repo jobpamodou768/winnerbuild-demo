@@ -144,8 +144,9 @@ $("wbcsRouteDiscipline").addEventListener("change",()=>{$("wbcsRouteType").value
 window.WBGetDrawingRevisionStatus=function(projectId){
  const c=company(),integrity=designRegisterError(c,projectId);if(integrity)return{status:"invalid",error:integrity,drawings:[]};
  if(c.drawingSheets!==undefined&&c.drawingSheets!==null&&!Array.isArray(c.drawingSheets))return{status:"invalid",error:"Drawing-sheet register has an invalid structure. Drawing-dependent work is paused until it is corrected.",drawings:[]};
- const all=Array.isArray(c.drawingSheets)?c.drawingSheets:[],projectSheets=all.filter(x=>x&&x.projectId===projectId),ids=new Set();
- for(const sh of all){if(!sh||typeof sh.id!=="string"||!sh.id.trim()||ids.has(sh.id))return{status:"invalid",error:"Drawing sheets contain a missing or duplicated ID. Drawing-dependent work is paused until the register is reconciled.",drawings:[]};ids.add(sh.id);}
+ const all=Array.isArray(c.drawingSheets)?c.drawingSheets:[],projectIds=new Set((c.projects||[]).map(p=>p.id)),ids=new Set();
+ for(const sh of all){if(!sh||typeof sh.id!=="string"||!sh.id.trim()||ids.has(sh.id))return{status:"invalid",error:"Drawing sheets contain a missing or duplicated ID. Drawing-dependent work is paused until the register is reconciled.",drawings:[]};if(typeof sh.projectId!=="string"||!projectIds.has(sh.projectId))return{status:"invalid",error:"A drawing sheet has a missing or invalid project link. Drawing-dependent work is paused until the register is reconciled.",drawings:[]};ids.add(sh.id);}
+ const projectSheets=all.filter(x=>x.projectId===projectId);
  const generated=projectSheets.filter(x=>x.designId||x.generatedFrom);
  if(!generated.length)return{status:"empty",error:"",drawings:[]};
  if(generated.some(x=>!x.designId||!Number.isInteger(Number(x.designRevision))||Number(x.designRevision)<1||!x.drawingNo||String(x.generatedFrom?.designId||x.designId)!==String(x.designId)))return{status:"invalid",error:"Generated drawing sheets contain incomplete or inconsistent design-revision identity. Drawing-dependent work is paused.",drawings:[]};
