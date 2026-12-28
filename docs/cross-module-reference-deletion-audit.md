@@ -123,7 +123,7 @@ The absence of edit/delete controls protects references by making these master r
 
 ## Regression coverage added
 
-`tests/project-reference-integrity.spec.js` contains thirty-three Playwright scenarios:
+`tests/project-reference-integrity.spec.js` contains thirty-five Playwright scenarios:
 
 1. Project deletion is blocked when a work-progress record references the project.
 2. Renaming a project updates the displayed project label in contract views through the stable project ID.
@@ -159,6 +159,9 @@ The absence of edit/delete controls protects references by making these master r
 32. The shared current-drawing resolver rejects drawing sheets whose design identity disagrees with the saved building design.
 33. The shared current-drawing resolver rejects a drawing-sheet ID duplicated across different projects.
 
+34. Drawing Editor cannot overwrite a coordinated drawing sheet and erase its revision metadata.
+35. Technical Workflow offers only current drawing revisions and flags previously accepted quantities linked to superseded drawings.
+
 ## Coordinated starter-plan generator safeguards
 
 - The generator no longer silently selects the first project when the drawing-project selector is empty; a project must be explicitly selected.
@@ -182,6 +185,16 @@ The absence of edit/delete controls protects references by making these master r
 - Procurement's existing source-review checks consume the shared current-drawing resolver and therefore reject old drawing references when validating linked purchase orders, consumption and source movements.
 - The trade-plan package now uses the shared current-drawing resolver and requires explicit project selection. It no longer silently selects the first project when the selector is empty. Its existing `Issued to site` check continues to require at least one linked current drawing revision.
 - These remain browser-local safeguards; they do not prove server-side enforcement, approval authority, immutable issue history or production access control.
+
+
+### Drawing Editor and Technical Workflow revision hand-off — additional safeguards
+
+- The Drawing Editor now refuses to overwrite an existing coordinated generated sheet. This preserves its design ID, generated-from identity, design revision and workflow status; the user must change the building design through Design Workflow to generate a new coordinated revision. Manual editor sheets remain editable through their existing path.
+- Opening a saved editor sheet now requires its sheet ID to resolve exactly once, rather than silently opening the first duplicate.
+- The Technical Workflow drawing selector now uses the shared current-drawing resolver instead of the raw drawing-sheet register. Superseded coordinated sheets are therefore not offered as current source selections.
+- When a technical quantity is linked to a drawing, its entered source revision must exactly match the selected current drawing revision at save time. Acceptance and estimate transfer re-resolve that drawing against the current revision set.
+- Previously accepted quantities linked to a drawing that is no longer current are displayed as requiring review, and their estimate-transfer action is disabled until rechecked and accepted again. The original quantity snapshot and source references remain unchanged.
+- Two new Playwright scenarios (34–35) cover coordinated-sheet overwrite protection and stale technical quantity handling. They are authored only and have not been executed in a browser.
 
 ## Verification boundary
 
