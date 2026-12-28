@@ -462,4 +462,22 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     await expect(page.locator("#inv-allocation-form button[type=submit]")).toBeDisabled();
   });
 
+  test("fails closed when cash history contains a chained reversal", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.cashTransactions = [
+        { id: "cash-1", direction: "Paid", amount: 3000, date: "2026-12-03", reversedBy: "cash-rev-1" },
+        { id: "cash-rev-1", direction: "Received", amount: 3000, date: "2026-12-04", reversalOf: "cash-1", reversedBy: "cash-rev-2" },
+        { id: "cash-rev-2", direction: "Paid", amount: 3000, date: "2026-12-05", reversalOf: "cash-rev-1" }
+      ];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.locator(".inv-warning")).toContainText("Cash reversal history is invalid");
+    await expect(page.locator("#inv-form button[type=submit]")).toBeDisabled();
+  });
+
 });
