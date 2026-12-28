@@ -63,6 +63,15 @@ Worker profiles can be edited, while assignments, attendance, work-progress and 
 The absence of edit/delete controls protects references by making these master records effectively immutable in the current demo, but it is not a complete lifecycle-management interface. Before real deployment, add explicit deactivation, duplicate-resolution and authorised correction workflows that preserve transaction snapshots and never rewrite historical supplier/item identity.
 
 
+
+### Company workspace isolation — fourth batch
+
+- The main workspace resolver no longer silently falls back to the first company when the active company ID is missing or ambiguous. It returns a non-persistent unavailable-workspace placeholder instead of exposing another company's records.
+- The dashboard pauses normal workspace rendering when company IDs are missing/duplicated or the active company cannot be uniquely resolved, and displays a recovery warning. It does not rewrite the company register.
+- Company dropdown changes and direct switch actions now accept only an ID that resolves to exactly one company. New company creation refuses a colliding generated ID.
+- The existing JSON export is a whole-browser demo backup containing all local company workspaces; it is not a company-scoped export and must not be shared as though it belongs to one tenant. No import workflow exists in this demo.
+- Added two Playwright scenarios for a missing active company and duplicate company IDs. Browser execution remains pending.
+
 ### Existing procurement and equipment corruption guards confirmed
 
 - Purchase-order creation already refuses to proceed when an existing order has a missing supplier, inventory item or estimate-line reference, or duplicated order identifiers.
@@ -92,7 +101,7 @@ The absence of edit/delete controls protects references by making these master r
 
 ## Regression coverage added
 
-`tests/project-reference-integrity.spec.js` contains nine Playwright scenarios:
+`tests/project-reference-integrity.spec.js` contains eleven Playwright scenarios:
 
 1. Project deletion is blocked when a work-progress record references the project.
 2. Renaming a project updates the displayed project label in contract views through the stable project ID.
@@ -103,12 +112,14 @@ The absence of edit/delete controls protects references by making these master r
 7. Progress updates are blocked when a milestone ID is duplicated.
 8. Delivery-control records are blocked when a milestone belongs to another project.
 9. Progress updates are blocked when the milestone points to a missing project.
+10. A missing active company ID does not fall back to another company's workspace.
+11. Duplicate company IDs pause workspace access.
 
 ## Verification boundary
 
 - Source changes and the new test file were committed to the isolated audit branch.
 - Branch comparison is recorded separately after each audit batch; the branch remains isolated from the baseline.
-- The nine Playwright scenarios have **not** been executed in a browser. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
+- The eleven Playwright scenarios have **not** been executed in a browser. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
 - Supplier and inventory master records currently have no edit/delete UI; equipment asset identity fields likewise have no direct edit/delete UI. This is documented as a current limitation, not as proof of future lifecycle workflows.
 - This is not browser-runtime verification, backend authorization, tenant isolation, immutable audit logging, or production-readiness certification.
 - Finance files were not changed. No merge to `main`, production deployment, or paid build activity was performed.
@@ -117,5 +128,5 @@ The absence of edit/delete controls protects references by making these master r
 
 - Review every module's edit/update paths for stable IDs and dependent snapshots, especially supplier/item/worker references.
 - Extend regression coverage to missing supplier/item references, receipt/order mismatches, missing equipment history and company-switch/export-import isolation.
-- Review company switching and workspace export/import for cross-tenant reference leakage.
+- Design and verify a permission-aware company-scoped export/import workflow before adding import; current JSON export intentionally contains all local demo workspaces.
 - Keep destructive actions fail-closed; prefer status transitions or retained history for records with operational or financial dependencies.
