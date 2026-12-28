@@ -22,6 +22,20 @@
     return {subtotal,contingency,discount,total:Math.max(0,subtotal+contingency-discount)};
   };
   const get = id => list().find(x=>String(x.id)===String(id));
+  function linkedEstimateReferences(id) {
+    const seen=new WeakSet(),references=[];
+    function scan(value,path){
+      if(!value||typeof value!=="object"||seen.has(value))return;
+      seen.add(value);
+      if(Array.isArray(value)){value.forEach((item,index)=>scan(item,path+"["+index+"]"));return;}
+      Object.keys(value).forEach(key=>{
+        if((key==="estimateId"||key==="sourceEstimateId")&&String(value[key])===String(id)){references.push(path);return;}
+        scan(value[key],path?path+"."+key:key);
+      });
+    }
+    Object.keys(company()).forEach(key=>{if(key!=="estimates")scan(company()[key],key);});
+    return [...new Set(references)];
+  }
   const itemRow = x => "<tr class='est-line' data-source-id='"+esc(x.sourceId||"")+"' data-source-project='"+esc(x.sourceProjectId||"")+"' data-source-ref='"+esc(x.sourceRef||"")+"' data-source-revision='"+esc(x.sourceRevision||"")+"' data-source-drawing='"+esc(x.sourceDrawingId||"")+"' data-source-drawing-revision='"+esc(x.sourceDrawingRevision||"")+"' data-source-accepted-at='"+esc(x.sourceAcceptedAt||"")+"'><td><input class='desc' data-k='description' maxlength='160' aria-label='Description' placeholder='e.g. Cement' value='"+esc(x.description)+"'></td><td><input data-k='qty' type='number' min='0.001' step='0.001' aria-label='Quantity' value='"+esc(x.qty)+"'></td><td><select data-k='unit' aria-label='Unit'>"+["item","m","m²","m³","kg","tonne","bag","litre","day","hour","trip","set","lot"].map(u=>"<option "+(x.unit===u?"selected":"")+">"+u+"</option>").join("")+"</select></td><td><input data-k='rate' type='number' min='0' step='0.01' aria-label='Unit rate' value='"+esc(x.rate)+"'></td><td><input data-k='waste' type='number' min='0' max='100' step='0.1' aria-label='Wastage percent' value='"+esc(x.waste)+"'></td><td class='est-total'>"+fmt(lineAmount(x))+"</td><td><button type='button' class='est-remove' data-act='remove-line' aria-label='Remove item'>×</button></td></tr>";
   const itemsRead = () => Array.from(document.querySelectorAll("#wbEstimateItems .est-line")).map(row => {
     const v=k=>row.querySelector("[data-k='"+k+"']").value;
@@ -82,21 +96,21 @@
     if(a==="remove-line"){const rows=document.querySelectorAll("#wbEstimateItems .est-line");if(rows.length<=1){alert("Keep at least one cost item.");return;}b.closest("tr").remove();updateTotals();}
     if(a==="cancel"){document.getElementById("wbEstimateEditor").innerHTML="";}
     if(a==="view"){const e=get(id);if(e)detail(e);}
-    if(a==="edit"){const e=get(id);if(e)editor(JSON.parse(JSON.stringify(e)));}
+    if(a==="edit"){
+      const e=get(id);
+      if(!e)return;
+      const references=linkedEstimateReferences(id);
+      if(references.length){
+        const modules=[...new Set(references.map(path=>path.split(".")[0].split("[")[0]))];
+        alert("This estimate already has downstream records in: "+modules.join(", ")+". Editing is blocked to preserve the approved source snapshot. Resolve or close those records in their owning modules first.");
+        return;
+      }
+      editor(JSON.parse(JSON.stringify(e)));
+    }
     if(a==="delete"){
       const e=get(id);
       if(!e)return;
-      const seen=new WeakSet(),references=[];
-      function scan(value,path){
-        if(!value||typeof value!=="object"||seen.has(value))return;
-        seen.add(value);
-        if(Array.isArray(value)){value.forEach((item,index)=>scan(item,path+"["+index+"]"));return;}
-        Object.keys(value).forEach(key=>{
-          if((key==="estimateId"||key==="sourceEstimateId")&&String(value[key])===String(id)){references.push(path);return;}
-          scan(value[key],path?path+"."+key:key);
-        });
-      }
-      Object.keys(company()).forEach(key=>{if(key!=="estimates")scan(company()[key],key);});
+      const references=linkedEstimateReferences(id);
       if(references.length){
         const modules=[...new Set(references.map(path=>path.split(".")[0].split("[")[0]))];
         alert("This estimate is linked to " + references.length + " downstream record reference(s) in: " + modules.join(", ") + ". Keep the estimate and resolve or close those records in their owning modules first. No records were changed.");
