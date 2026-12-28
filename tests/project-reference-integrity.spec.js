@@ -1105,8 +1105,6 @@ test("reports malformed and duplicate closeout records separately from valid dec
   await expect(page.locator("#panel-reports")).toContainText("2");
   await expect(page.locator("#panel-reports")).toContainText("Review the local evidence register");
 
-  });
-
   test("reports malformed registers and ambiguous project budgets without changing source data", async ({ page }) => {
     await seedWorkspace(page, {
       projects: [{ id: "report-quality-p1", name: "Quality check project", status: "Active" }],
