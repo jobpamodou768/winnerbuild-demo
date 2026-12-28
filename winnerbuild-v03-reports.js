@@ -24,7 +24,7 @@ function render(){
  const due=pay.filter(x=>x.kind==="Amount due"),paid=pay.filter(x=>x.kind==="Payment made"&&x.status==="Paid");
  const projVal=sum(p,x=>x.value),estVal=sum(e,estimate),dueVal=sum(due,x=>x.amount),paidVal=sum(paid,x=>x.amount);
  const active=as.filter(x=>x.status==="Active").length;
- const validProgressDate=value=>typeof value==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+"T00:00:00Z"));
+ const validProgressDate=value=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+"T00:00:00Z"));
  const sortedUpdates=m=>(Array.isArray(m.updates)?m.updates:[]).filter(a=>a&&validProgressDate(a.date)&&Number.isFinite(Number(a.percent))).slice().sort((a,b)=>a.date.localeCompare(b.date));
  const msForecast=m=>{const u=sortedUpdates(m);if(u.length<2)return null;const a=u[0],b=u[u.length-1],days=(Date.parse(b.date+"T00:00:00Z")-Date.parse(a.date+"T00:00:00Z"))/86400000,gain=n(b.percent)-n(a.percent);if(days<=0||gain<=0||n(b.percent)>=100)return null;const end=new Date(b.date+"T00:00:00Z");end.setUTCDate(end.getUTCDate()+Math.ceil((100-n(b.percent))/(gain/days)));return Number.isNaN(end.getTime())?null:end.toISOString().slice(0,10);};
  const msRows=milestones.map(m=>{const u=sortedUpdates(m),rawPct=u.length?n(u[u.length-1].percent):0,pct=Math.max(0,Math.min(100,rawPct)),forecast=msForecast(m),status=pct>=100?"Completed":validProgressDate(m.plannedEnd)&&new Date().toISOString().slice(0,10)>m.plannedEnd?"Overdue":forecast&&validProgressDate(m.plannedEnd)&&forecast>m.plannedEnd?"Forecast at risk":pct>0?"In progress":"Planned";return {m,pct,forecast,status};});
