@@ -452,4 +452,22 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await expect(page.locator("#asset-invoice")).not.toContainText("INV-EQ-001");
   });
 
+  test("blocks equipment operations when cash history contains a chained reversal", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.cashTransactions.push(
+        { id: "cash-chain-original", direction: "Paid", amount: 100, date: "2026-12-09", reversedBy: "cash-chain-reversal" },
+        { id: "cash-chain-reversal", direction: "Received", amount: 100, date: "2026-12-10", reversalOf: "cash-chain-original", reversedBy: "cash-chain-second" },
+        { id: "cash-chain-second", direction: "Paid", amount: 100, date: "2026-12-11", reversalOf: "cash-chain-reversal" }
+      );
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="asset-register"]').click();
+    await expect(page.locator("#asset-register-form button[type=submit]")).toBeDisabled();
+  });
+
 });
