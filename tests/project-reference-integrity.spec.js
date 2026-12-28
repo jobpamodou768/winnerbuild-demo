@@ -1071,3 +1071,37 @@ test("blocks project completion when the closeout evidence register has duplicat
   });
   expect(result).toEqual({ status: "Active", closeouts: 2 });
 });
+
+
+test("reports valid project closeout decisions without changing the evidence records", async ({ page }) => {
+  await seedWorkspace(page, {
+    projects: [{ id: "report-closeout-p1", name: "Report bungalow", status: "Completed" }],
+    projectCloseouts: [{
+      id: "report-closeout-001", projectId: "report-closeout-p1", decision: "Completed",
+      recordedAt: "2026-12-28T10:00:00.000Z", outstandingIssues: 0,
+      evidence: { projectId: "report-closeout-p1", project: { name: "Report bungalow" }, registers: { projectMilestones: [] } }
+    }]
+  });
+  const before = await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("winnerbuild_demo_v1")).companies[0].projectCloseouts));
+  await page.getByRole("button", { name: /Reports/ }).click();
+  await expect(page.locator("#panel-reports")).toContainText("Project closeout evidence");
+  await expect(page.locator("#panel-reports")).toContainText("report-closeout-001");
+  await expect(page.locator("#panel-reports")).toContainText("Report bungalow");
+  const after = await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("winnerbuild_demo_v1")).companies[0].projectCloseouts));
+  expect(after).toBe(before);
+});
+
+test("reports malformed and duplicate closeout records separately from valid decisions", async ({ page }) => {
+  await seedWorkspace(page, {
+    projects: [{ id: "report-closeout-p2", name: "Report integrity project", status: "Completed" }],
+    projectCloseouts: [
+      { id: "report-duplicate", projectId: "report-closeout-p2", decision: "Completed", recordedAt: "2026-12-28T10:00:00.000Z", evidence: { projectId: "report-closeout-p2", project: { name: "Report integrity project" } } },
+      { id: "report-duplicate", projectId: "report-closeout-p2", decision: "Completed", recordedAt: "2026-12-28T11:00:00.000Z", evidence: { projectId: "report-closeout-p2", project: { name: "Report integrity project" } } },
+      { id: "", projectId: "report-closeout-p2", decision: "Completed" }
+    ]
+  });
+  await page.getByRole("button", { name: /Reports/ }).click();
+  await expect(page.locator("#panel-reports")).toContainText("Unusable closeout records");
+  await expect(page.locator("#panel-reports")).toContainText("3");
+  await expect(page.locator("#panel-reports")).toContainText("Review the local evidence register");
+});
