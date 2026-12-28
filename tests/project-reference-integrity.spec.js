@@ -1104,4 +1104,24 @@ test("reports malformed and duplicate closeout records separately from valid dec
   await expect(page.locator("#panel-reports")).toContainText("Unusable closeout records");
   await expect(page.locator("#panel-reports")).toContainText("2");
   await expect(page.locator("#panel-reports")).toContainText("Review the local evidence register");
+
+  test("reports malformed registers and ambiguous project budgets without changing source data", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "report-quality-p1", name: "Quality check project", status: "Active" }],
+      purchaseOrders: { malformed: true },
+      projectBudgets: [
+        { id: "budget-quality-1", projectId: "report-quality-p1", amount: 1000 },
+        { id: "budget-quality-2", projectId: "report-quality-p1", amount: 2000 }
+      ]
+    });
+    const before = await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("winnerbuild_demo_v1")).companies[0]));
+    await page.getByRole("button", { name: /Reports/ }).click();
+    await expect(page.locator("#panel-reports")).toContainText("Data quality and reference checks");
+    await expect(page.locator("#panel-reports")).toContainText("Register warnings");
+    await expect(page.locator("#panel-reports")).toContainText("Ambiguous project budgets");
+    await expect(page.locator("#panel-reports")).toContainText("do not treat those figures as complete");
+    const after = await page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("winnerbuild_demo_v1")).companies[0]));
+    expect(after).toBe(before);
+  });
+
 });
