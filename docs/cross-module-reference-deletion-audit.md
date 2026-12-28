@@ -123,7 +123,7 @@ The absence of edit/delete controls protects references by making these master r
 
 ## Regression coverage added
 
-`tests/project-reference-integrity.spec.js` contains thirty-nine Playwright scenarios:
+`tests/project-reference-integrity.spec.js` contains forty Playwright scenarios:
 
 1. Project deletion is blocked when a work-progress record references the project.
 2. Renaming a project updates the displayed project label in contract views through the stable project ID.
@@ -212,12 +212,23 @@ The absence of edit/delete controls protects references by making these master r
 - The coordinated starter-plan resolver is loaded before the Trade Plan Package UI in `index.html`, so the package's first render has access to the status service rather than displaying a temporary unavailable-service message.
 - One additional Playwright scenario (39) covers a drawing sheet whose project link points to a missing project. It is authored only and has not been executed.
 
+
+## Estimate approval and downstream procurement snapshot audit
+
+- A previously accepted technical quantity can remain in its original estimate line after its linked drawing is superseded. Technical Workflow already flags the technical record, and procurement already excludes the estimate line through the shared drawing-revision checks; however, the estimate's stored procurement approval timestamp previously remained visible until the estimate was manually edited or its technical record was deleted.
+- Estimating now revalidates linked source snapshots when the estimate list is rendered and when an estimate detail is opened. It checks unique source identity, project ownership, accepted state, source reference, revision, quantity, unit, drawing identity/current revision and coordinated design revision.
+- When a linked source no longer validates, the estimate is marked `sourceReviewRequired`, a reason is stored, and its `procurementApprovedAt` and approval note are cleared. The detail view reports that procurement approval was withdrawn and source review is required. The original estimate line and its source snapshot are retained; no quantities or historical source references are silently rewritten.
+- Procurement's existing `estimateLineReviewIssue` continues to prevent stale estimate lines from being offered for new purchase orders or consumption. Existing purchase orders and consumption movements retain their source snapshot fields; their register views dynamically display a source-review warning when the estimate/source/drawing no longer validates. Receipt creation and further consumption are blocked when the source is no longer currently approved.
+- Existing order, receipt and stock-movement records are not automatically rewritten or cancelled when a drawing is superseded. This preserves operational history; a human must review the affected order/remaining commitment and decide whether to cancel, close, amend through a controlled future workflow, or continue under a separately documented authorization.
+- Added Playwright scenario 40 to cover a superseded linked drawing causing a previously approved estimate to be flagged and its stored procurement approval withdrawn. The test is authored only and has not been executed in a browser.
+- The estimate refresh is a browser-local validation safeguard. It is not a signed approval workflow, server-side revocation mechanism, or immutable audit event. A production implementation must enforce approval revocation and downstream order review on the server, with actor, timestamp, reason and append-only history.
+
 ## Verification boundary
 
 - Source changes and the new test file were committed to the isolated audit branch.
 - Branch comparison is recorded separately after each audit batch; the branch remains isolated from the baseline.
-- The thirty-nine Playwright scenarios have **not** been executed in a browser. Drawing-editor and trade-package save guards still have no dedicated runtime scenarios. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
-- The coordinated starter-plan, technical-workflow, trade-package JavaScript modules and the 39-scenario Playwright test file passed syntax-only parsing. This is not a substitute for browser execution or behavioural testing.
+- The forty Playwright scenarios have **not** been executed in a browser. Drawing-editor and trade-package save guards still have no dedicated runtime scenarios. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
+- The coordinated starter-plan, technical-workflow, trade-package and estimating JavaScript modules and the 40-scenario Playwright test file passed syntax-only parsing. This is not a substitute for browser execution or behavioural testing.
 - Supplier and inventory master records currently have no edit/delete UI; equipment asset identity fields likewise have no direct edit/delete UI. C-109 now fails closed on duplicate/missing evaluation IDs, quotation IDs or supplier IDs before quote changes/submission. These browser-local guards are not substitutes for backend uniqueness constraints.
 - This is not browser-runtime verification, backend authorization, tenant isolation, immutable audit logging, or production-readiness certification.
 - Finance files were not changed. No merge to `main`, production deployment, or paid build activity was performed.
