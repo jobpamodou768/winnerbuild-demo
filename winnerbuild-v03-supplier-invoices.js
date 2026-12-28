@@ -15,14 +15,14 @@ const order=id=>orders().find(x=>x.id===id), cashEntry=id=>cash().find(x=>x.id==
 const acceptedForOrder=o=>{
  if(!o||!window.WBFinanceIntegrity.validCentsAmount(o.unitPrice,true)||!Number.isFinite(Number(o.quantity))||Number(o.quantity)<=0)return NaN;
  const rows=receipts().filter(r=>r.orderId===o.id),ids=new Set(),numbers=new Set();
- let acceptedTotal=0;
+ let acceptedTotal=0,deliveredTotal=0;
  for(const r of rows){
   const accepted=Number(r.acceptedQuantity??r.quantity??0),rejected=Number(r.rejectedQuantity??r.rejected??0);
   if(!r.id||ids.has(r.id)||receipts().filter(x=>x.id===r.id).length!==1||!r.number||numbers.has(r.number)||receipts().filter(x=>x.number===r.number).length!==1||r.itemId!==o.itemId||r.supplierId!==o.supplierId||String(r.projectId||"")!==String(o.projectId||"")||!validDate(r.date)||r.date<o.date||!Number.isFinite(accepted)||accepted<0||!Number.isFinite(rejected)||rejected<0||accepted+rejected<=0||Math.abs(accepted-Number(r.quantity??accepted))>0.000001||r.condition!==(accepted>0&&rejected>0?"Partially accepted":accepted>0?"Accepted":"Rejected"))return NaN;
-  ids.add(r.id);numbers.add(r.number);acceptedTotal+=accepted;
+  ids.add(r.id);numbers.add(r.number);acceptedTotal+=accepted;deliveredTotal+=accepted+rejected;
  }
  const received=Number(o.received??0),quantity=Number(o.quantity),status=o.status,expected=received===0?"Ordered":received>=quantity?"Received":"Partially received",statusValid=status==="Draft"&&received===0||status==="Cancelled"&&received===0||status==="Closed"&&received>0&&received<quantity||status===expected;
- if(!Number.isFinite(received)||received<0||received>quantity||!statusValid||Math.abs(acceptedTotal-received)>0.000001||acceptedTotal>quantity+0.000001)return NaN;
+ if(!Number.isFinite(received)||received<0||received>quantity||!statusValid||Math.abs(acceptedTotal-received)>0.000001||acceptedTotal>quantity+0.000001||!Number.isFinite(deliveredTotal)||deliveredTotal>quantity+0.000001)return NaN;
  return Math.round(acceptedTotal*Number(o.unitPrice)*100);
 };
 const cashState=c=>{if(!c||!validDate(c.date)||!window.WBFinanceIntegrity.validCentsAmount(c.amount))return "invalid";if(c.reversalOf){const original=cashEntry(c.reversalOf);return original&&original.reversedBy===c.id&&original.direction!==c.direction&&cents(original.amount)===cents(c.amount)&&c.date>=original.date?"reversal":"invalid";}if(!c.reversedBy)return "active";const r=cashEntry(c.reversedBy);return r&&r.reversalOf===c.id&&r.direction!==c.direction&&cents(r.amount)===cents(c.amount)&&validDate(r.date)&&r.date>=c.date?"reversed":"invalid";};
