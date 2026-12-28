@@ -245,4 +245,38 @@ test("blocks progress updates for a milestone whose project reference is missing
   });
   expect(count).toBe(0);
 });
+
+test("does not fall back to another company when the active workspace ID is missing", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    state.companies = [
+      { id: "co-a", name: "Private workspace A", projects: [{ id: "secret-a", name: "Private project A" }] },
+      { id: "co-b", name: "Private workspace B", projects: [{ id: "secret-b", name: "Private project B" }] }
+    ];
+    state.activeCompany = "co-missing";
+    localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+  });
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("No other company workspace will be selected automatically");
+  await expect(page.locator("#recentProjects")).not.toContainText("Private project A");
+  await expect(page.locator("#recentProjects")).not.toContainText("Private project B");
+});
+
+test("pauses workspace access when company IDs are duplicated", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    state.companies = [
+      { id: "co-duplicate", name: "Workspace one", projects: [{ id: "one", name: "Workspace one project" }] },
+      { id: "co-duplicate", name: "Workspace two", projects: [{ id: "two", name: "Workspace two project" }] }
+    ];
+    state.activeCompany = "co-duplicate";
+    localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+  });
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("identifier is duplicated");
+  await expect(page.locator("#recentProjects")).not.toContainText("Workspace one project");
+  await expect(page.locator("#recentProjects")).not.toContainText("Workspace two project");
+});
 });
