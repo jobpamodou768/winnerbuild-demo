@@ -819,4 +819,38 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     expect(result).toEqual({ replacements: 1, replacementMovements: 0 });
   });
 
+
+  test("flags historical supplier replacements stored out of inspection-date order", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierReturns = [{ id: "ret-rpl-order", number: "RET-RPL-ORDER",
+        receiptId: "grn-1", receiptNumber: "GRN-0001", orderId: "po-partial",
+        itemId: "item-1", supplierId: "sup-1", projectId: "p1", quantity: 1,
+        date: "2026-12-03", reason: "Replacement order test", inspector: "Storekeeper" }];
+      c.supplierReplacements = [
+        { id: "rpl-later", number: "RPL-LATER", supplierReturnId: "ret-rpl-order",
+          returnNumber: "RET-RPL-ORDER", orderId: "po-partial", itemId: "item-1",
+          supplierId: "sup-1", deliveredQuantity: 1, acceptedQuantity: 0,
+          rejectedQuantity: 1, quantity: 0, date: "2026-12-05", notes: "Later inspection",
+          inspector: "Storekeeper", rejectionReason: "Damaged" },
+        { id: "rpl-earlier", number: "RPL-EARLIER", supplierReturnId: "ret-rpl-order",
+          returnNumber: "RET-RPL-ORDER", orderId: "po-partial", itemId: "item-1",
+          supplierId: "sup-1", deliveredQuantity: 1, acceptedQuantity: 0,
+          rejectedQuantity: 1, quantity: 0, date: "2026-12-04", notes: "Earlier inspection",
+          inspector: "Storekeeper", rejectionReason: "Damaged" }
+      ];
+      c.stockMovements.push({ id: "ret-rpl-order-move", itemId: "item-1",
+        quantity: -1, type: "Supplier return", date: "2026-12-03", projectId: "p1",
+        orderId: "po-partial", receiptId: "grn-1", receiptNumber: "GRN-0001",
+        supplierReturnId: "ret-rpl-order", returnNumber: "RET-RPL-ORDER" });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="inventory"]').click();
+    await expect(page.getByText(/Available quantity: Reconciliation required bag/)).toBeVisible();
+  });
+
 });
