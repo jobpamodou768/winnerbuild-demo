@@ -439,4 +439,27 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     await expect(page.locator(".inv-warning")).toContainText("invalid asset, Finance cash entry, direction, date or amount");
   });
 
+
+  test("fails closed when an invoice-linked asset points to a different purchase-order item", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierInvoices = [{ id: "inv-asset-chain", reference: "INV-ASSET-CHAIN",
+        supplierId: "sup-1", orderId: "po-1", itemId: "item-1",
+        invoiceDate: "2026-12-02", amount: 4000, currency: "GMD" }];
+      c.equipmentAssets = [{
+        id: "asset-wrong-item", tag: "WB-WRONG-ITEM-001", itemId: "different-item",
+        orderId: "po-1", receiptId: "grn-1", registeredDate: "2026-12-03",
+        ownership: "Owned", condition: "Good", status: "Active", location: "Main yard",
+        invoiceId: "inv-asset-chain", acquisitionCost: 1000
+      }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.locator(".inv-warning")).toContainText("supplier, item, purchase order");
+    await expect(page.locator("#inv-allocation-form button[type=submit]")).toBeDisabled();
+  });
+
 });
