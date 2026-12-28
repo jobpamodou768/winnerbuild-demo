@@ -16,7 +16,8 @@ const cents=n=>Math.round(Number(n)*100);
 const invoiceCostAllocated=id=>assets().filter(a=>a.invoiceId===id&&Number.isFinite(Number(a.acquisitionCost))).reduce((n,a)=>n+cents(a.acquisitionCost),0);
 const cashTransaction=id=>cashTransactions().find(x=>x.id===id);
 const cashState=c=>{if(!c||!validDate(c.date)||!window.WBFinanceIntegrity.validCentsAmount(c.amount))return "invalid";if(c.reversalOf){const original=cashTransaction(c.reversalOf);return original&&original.reversedBy===c.id&&original.direction!==c.direction&&cents(original.amount)===cents(c.amount)&&validDate(c.date)&&c.date>=original.date?"reversal":"invalid";}if(!c.reversedBy)return "active";const r=cashTransaction(c.reversedBy);return r&&r.reversalOf===c.id&&r.direction!==c.direction&&cents(r.amount)===cents(c.amount)&&validDate(r.date)&&r.date>=c.date?"reversed":"invalid";};
-const cashCommitted=id=>{const cash=cashTransaction(id);if(cashState(cash)==="reversed"||cashState(cash)==="reversal")return 0;if(cashState(cash)!=="active")return Infinity;const rows=[...invoiceAllocations().filter(x=>x.cashTransactionId===id),...financialEvents().filter(x=>x.cashTransactionId===id)];if(rows.some(x=>!window.WBFinanceIntegrity.validCentsAmount(x.amount)))return Infinity;return rows.reduce((n,x)=>n+cents(x.amount),0);};
+const cashAllocatedTotal=id=>{const rows=[...invoiceAllocations().filter(x=>x.cashTransactionId===id),...financialEvents().filter(x=>x.cashTransactionId===id)];if(rows.some(x=>!window.WBFinanceIntegrity.validCentsAmount(x.amount)))return Infinity;return rows.reduce((n,x)=>n+cents(x.amount),0);};
+const cashCommitted=id=>{const cash=cashTransaction(id);if(cashState(cash)==="reversed"||cashState(cash)==="reversal")return 0;if(cashState(cash)!=="active")return Infinity;return cashAllocatedTotal(id);};
 const financeDirections={"Maintenance cost":"Paid","Repair cost":"Paid","Rental expense":"Paid","Operating cost":"Paid","Rental income":"Received","Disposal proceeds":"Received"};
 let active=false;
 function addTab(){
@@ -40,7 +41,7 @@ function validAssetData(){
   if(!x.id||financeIds.has(x.id)||financialEvents().filter(y=>y.id===x.id).length!==1||!a||!cash||!direction||cash.direction!==direction||cashState(cash)==="invalid"||x.date!==cash.date||!validDate(x.date)||x.date<a.registeredDate||!window.WBFinanceIntegrity.validCentsAmount(x.amount)||cents(x.amount)>cents(cash.amount)||!String(x.details||"").trim()||x.type==="Rental income"&&a.ownership!=="Owned"||x.type==="Rental expense"&&a.ownership==="Owned"||x.type==="Disposal proceeds"&&a.ownership!=="Owned")return "An equipment financial record has an invalid asset, ownership, cash transaction, direction, date, amount or details.";
   financeIds.add(x.id);
  }
- for(const cash of cashTransactions())if(cashCommitted(cash.id)>cents(cash.amount))return "An existing cash transaction is over-allocated across supplier invoices and equipment costs. Reconcile it before continuing.";
+ for(const cash of cashTransactions())if(cashAllocatedTotal(cash.id)>cents(cash.amount))return "An existing cash transaction is over-allocated across supplier invoices and equipment costs. Reconcile it before continuing.";
  const eventIds=new Set(),lastEventDate=new Map();
  for(const e of events()){
   const a=assets().find(x=>x.id===e.assetId),prior=lastEventDate.get(e.assetId)||a?.registeredDate;
