@@ -116,7 +116,7 @@
     const p = matches[0];
     const references = linkedProjectReferences(id);
     if (references.length) {
-      const modules = [...new Set(references.map(path => path.split(/[.[]/)[0]))];
+      const modules = [...new Set(references.map(path => path.split(".")[0].split("[")[0]))];
       alert("This project still has " + references.length + " linked record reference(s) in: " +
         modules.join(", ") + ". Reassign or formally close those records in their owning modules before deleting the project. No records were changed.");
       return;
