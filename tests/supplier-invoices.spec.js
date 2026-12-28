@@ -370,4 +370,50 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     expect(count).toBe(0);
   });
 
+
+  test("blocks credit calculation when linked supplier replacement history is malformed", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierReturns = [{
+        id: "return-malformed-replacement", number: "RET-MALFORMED",
+        receiptId: "grn-1", receiptNumber: "GRN-0001", orderId: "po-1",
+        itemId: "item-1", supplierId: "sup-1", projectId: "p1",
+        quantity: 1, date: "2026-12-03", reason: "One damaged bag returned"
+      }];
+      c.supplierReplacements = [{
+        id: "replacement-malformed", number: "RPL-MALFORMED",
+        supplierReturnId: "return-malformed-replacement", returnNumber: "RET-MALFORMED",
+        orderId: "po-1", itemId: "item-1", supplierId: "sup-1",
+        deliveredQuantity: 1, acceptedQuantity: "not-a-number", rejectedQuantity: 0,
+        quantity: 1, date: "2026-12-04", notes: "Malformed accepted quantity",
+        inspector: "Site Storekeeper"
+      }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await page.locator("#inv-order").selectOption("po-1");
+    await page.locator("#inv-reference").fill("INV-MALFORMED-REPL");
+    await page.locator("#inv-date").fill("2026-12-02");
+    await page.locator("#inv-amount").fill("5000");
+    await page.locator("#inv-form button[type=submit]").click();
+
+    await page.locator("#inv-credit-invoice").selectOption({ index: 1 });
+    await page.locator("#inv-credit-return").selectOption("return-malformed-replacement");
+    await page.locator("#inv-credit-reference").fill("CN-MALFORMED-REPL");
+    await page.locator("#inv-credit-date").fill("2026-12-05");
+    await page.locator("#inv-credit-amount").fill("500");
+    await page.locator("#inv-credit-reason").fill("Test malformed replacement protection");
+    await page.locator("#inv-credit-form button[type=submit]").click();
+    await expect(page.locator("#inv-credit-error")).toContainText("replacement history is invalid");
+    const count = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return (c.supplierCreditNotes || []).length;
+    });
+    expect(count).toBe(0);
+  });
+
 });
