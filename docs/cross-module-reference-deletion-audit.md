@@ -46,6 +46,7 @@ Contract views previously displayed the saved `projectName` snapshot. Contract l
 - Technical source deletion flags dependent estimates for review and withdraws procurement approval.
 - Procurement validates the estimate line, technical source, project ID and drawing revision before accepting linked orders or consumption.
 - Drawing revisions are retained as history and superseded rather than overwritten.
+- Building-design subrecord edits/removals are captured by the saved design input signature; saving changed design inputs advances the revision, so older Technical Workflow quantity snapshots no longer pass the current-revision checks.
 - Purchase-order, receipt, supplier-return, replacement and stock-movement integrity checks remain in their owning modules.
 - Equipment assets and asset events are retained through lifecycle transitions; disposal and return are status changes, not destructive deletion.
 - Finance code was not modified.
