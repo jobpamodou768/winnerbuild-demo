@@ -160,6 +160,27 @@
     if(workers.size){const pay=rows("payRecords");unique("Workforce pay records",pay);pay.filter(x=>workers.has(String(x.workerId||""))&&x.kind==="Amount due"&&x.status!=="Paid").forEach(x=>issues.push("Unpaid or unconfirmed worker amount due exists for an active project assignee ("+(x.date||"date not recorded")+")."));}
     return [...new Set(issues)];
   }
+  function projectCloseoutEvidence(id) {
+    const ws=company(), keys=["projectMilestones","projectRisks","projectDelays","projectVariations","recoveryPlans","purchaseOrders","assetAllocations","contracts","financeObligations","supplierInvoices","supplierReturns","assignments"];
+    const registers={};
+    keys.forEach(key=>{const value=ws[key];registers[key]=Array.isArray(value)?value.filter(x=>x&&String(x.projectId||x.sourceProjectId||"")===String(id)).map(x=>({id:String(x.id||""),status:String(x.status||"Not recorded"),revision:x.revision==null?null:String(x.revision)})):null;});
+    const matches=(ws.projects||[]).filter(x=>x&&String(x.id)===String(id));
+    return {projectId:String(id),project:matches.length===1?{name:String(matches[0].name||""),client:String(matches[0].client||""),location:String(matches[0].location||""),contractValue:Number(matches[0].value||0)}:null,registers};
+  }
+  function appendProjectCloseout(id) {
+    const ws=company();
+    if(ws.projectCloseouts!==undefined&&!Array.isArray(ws.projectCloseouts))return {ok:false,reason:"Project closeout evidence register is invalid; no completion record was written."};
+    const records=Array.isArray(ws.projectCloseouts)?ws.projectCloseouts:[];
+    if(records.some(x=>!x||!x.id)||new Set(records.map(x=>x.id)).size!==records.length)return {ok:false,reason:"Project closeout evidence contains missing or duplicate IDs; reconcile it before completing this project."};
+    const evidence=projectCloseoutEvidence(id);
+    if(!evidence.project)return {ok:false,reason:"The project identity could not be captured uniquely; no completion record was written."};
+    const recordId="closeout-"+Date.now();
+    if(records.some(x=>String(x.id)===recordId))return {ok:false,reason:"A closeout record ID collision was detected; no completion record was written."};
+    records.push({id:recordId,projectId:String(id),decision:"Completed",recordedAt:new Date().toISOString(),checkType:"Local cross-module closeout dependency check",outstandingIssues:0,evidence,limitation:"Browser-local demonstration record; not a signed approval, statutory closeout, financial clearance certificate or immutable server audit event."});
+    ws.projectCloseouts=records;
+    return {ok:true,record:records[records.length-1]};
+  }
+
   function deleteProject(id) {
     const matches = (company().projects || []).filter(item => String(item.id) === String(id));
     if (matches.length !== 1) {
@@ -264,6 +285,10 @@
         alert("Project closeout is blocked. Resolve or formally review these items first:\n\n" + issues.slice(0,12).map((x,i)=>(i+1)+". "+x).join("\n") + (issues.length>12?"\n…and "+(issues.length-12)+" more item(s).":"") + "\n\nThis local check does not verify supplier invoices, client receipts or all financial settlement records.");
         return;
       }
+    }
+    if (nextStatus === "Completed" && p.status !== "Completed") {
+      const savedCloseout=appendProjectCloseout(p.id);
+      if(!savedCloseout.ok){alert(savedCloseout.reason);return;}
     }
     p.status = nextStatus;
     p.notes = document.getElementById("pNotes").value.trim();
