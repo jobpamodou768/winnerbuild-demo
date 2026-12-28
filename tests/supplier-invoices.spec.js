@@ -324,4 +324,50 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     expect(amount).toBe(500);
   });
 
+
+  test("prevents credit and accepted replacement from compensating the same returned goods twice", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierReturns = [{
+        id: "return-double-comp", number: "RET-DOUBLE-COMP", receiptId: "grn-1",
+        receiptNumber: "GRN-0001", orderId: "po-1", itemId: "item-1",
+        supplierId: "sup-1", projectId: "p1", quantity: 1,
+        date: "2026-12-03", reason: "One damaged bag returned"
+      }];
+      c.supplierReplacements = [{
+        id: "replacement-double-comp", number: "RPL-DOUBLE-COMP",
+        supplierReturnId: "return-double-comp", returnNumber: "RET-DOUBLE-COMP",
+        orderId: "po-1", itemId: "item-1", supplierId: "sup-1",
+        deliveredQuantity: 1, acceptedQuantity: 1, rejectedQuantity: 0,
+        quantity: 1, date: "2026-12-04", notes: "Accepted replacement",
+        inspector: "Site Storekeeper"
+      }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await page.locator("#inv-order").selectOption("po-1");
+    await page.locator("#inv-reference").fill("INV-DOUBLE-COMP");
+    await page.locator("#inv-date").fill("2026-12-02");
+    await page.locator("#inv-amount").fill("5000");
+    await page.locator("#inv-form button[type=submit]").click();
+
+    await page.locator("#inv-credit-invoice").selectOption({ index: 1 });
+    await page.locator("#inv-credit-return").selectOption("return-double-comp");
+    await page.locator("#inv-credit-reference").fill("CN-DOUBLE-COMP");
+    await page.locator("#inv-credit-date").fill("2026-12-05");
+    await page.locator("#inv-credit-amount").fill("0.01");
+    await page.locator("#inv-credit-reason").fill("Attempted duplicate compensation");
+    await page.locator("#inv-credit-form button[type=submit]").click();
+    await expect(page.locator("#inv-credit-error")).toContainText("accepted replacements cannot exceed");
+    const count = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return (c.supplierCreditNotes || []).length;
+    });
+    expect(count).toBe(0);
+  });
+
 });
