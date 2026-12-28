@@ -501,4 +501,31 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await expect(page.locator("#asset-register-form button[type=submit]")).toBeDisabled();
   });
 
+
+  test("fails closed when saved asset status conflicts with its latest lifecycle event", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.equipmentAssets = [{
+        id: "asset-status-conflict", tag: "WB-STATUS-CONFLICT-001",
+        itemId: "eq-1", orderId: "po-eq", receiptId: "grn-eq",
+        registeredDate: "2026-12-03", ownership: "Owned",
+        condition: "Good", status: "Active", location: "Main yard"
+      }];
+      c.equipmentAssetEvents = [{
+        id: "event-status-conflict", assetId: "asset-status-conflict",
+        type: "Disposal", date: "2026-12-10",
+        details: "Historical disposal event"
+      }];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="asset-register"]').click();
+    await expect(page.locator(".inv-warning")).toContainText("status does not match its latest lifecycle event");
+    await expect(page.locator("#asset-event-form button[type=submit]")).toBeDisabled();
+  });
+
+
 });
