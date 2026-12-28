@@ -356,3 +356,12 @@ The absence of edit/delete controls protects references by making these master r
 - Finance source module and transaction records remain unchanged. No approval workflow or attachment storage was introduced because that requires a separately designed permission-aware, authenticated evidence workflow.
 - Added Playwright scenario 58 for disclosure of missing actor and statement evidence. Scenario authored only; browser execution not performed.
 - Shared integrity, Reports and test files passed syntax-only parsing. No CI, deployment, merge or billing-dependent workflow was performed.
+
+## Finance obligation and cash-settlement integrity audit
+
+- The shared Finance integrity service now validates obligation register shape, unique identifiers, type, description, positive whole-cent amount, supported status, optional due date and unambiguous project references.
+- Open receivable/payable totals are withheld when the obligation register is invalid; project-level open payables are also withheld rather than silently shown as zero.
+- An obligation marked Settled is flagged as unverified unless it has explicit linked cash transaction IDs that each resolve exactly once, use the correct direction (Received for receivables; Paid for payables), are not reversed, and sum exactly to the obligation amount.
+- Existing Finance UI does not currently create settlement links when an obligation is marked Settled. Therefore existing settled records without such links are intentionally reported as evidence gaps, not automatically treated as verified payments or receipts. No cash or obligation record was modified.
+- Added Playwright scenario 59 for duplicate obligation identifiers and unsupported settled status. Scenario authored only; not browser-executed.
+- Finance source module remains unchanged. Shared integrity, Reports and test files passed syntax-only parsing. No CI, deployment, merge or billing-dependent workflow was performed.
