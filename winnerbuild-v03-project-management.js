@@ -147,10 +147,12 @@
     });
     const projectOrders=linked("purchaseOrders");
     projectOrders.filter(o=>o.status==="Received"||o.status==="Closed").forEach(o=>{
-      const accepted=(rows("deliveries").filter(d=>d&&d.orderId===o.id).reduce((n,d)=>n+Number(d.acceptedQuantity??d.quantity??0),0));
-      const expected=Math.round(accepted*Number(o.unitPrice)*100);
+      const orderDeliveries=rows("deliveries").filter(d=>d&&d.orderId===o.id);
+      const accepted=orderDeliveries.reduce((n,d)=>n+Number(d.acceptedQuantity??d.quantity??0),0);
+      const received=Number(o.received||0),expected=Math.round(accepted*Number(o.unitPrice)*100);
       const invoiced=Math.round(invoices.filter(i=>i.orderId===o.id).reduce((n,i)=>n+Number(i.amount||0),0)*100);
-      if(!Number.isFinite(expected)||!Number.isFinite(invoiced)||invoiced+1>expected)issues.push("Purchase order "+(o.number||o.id)+" has accepted deliveries not fully matched to supplier invoices.");
+      if(!Number.isFinite(accepted)||!Number.isFinite(received)||Math.abs(accepted-received)>0.000001||(o.status==="Received"&&Math.abs(received-Number(o.quantity))>0.000001))issues.push("Purchase order "+(o.number||o.id)+" does not reconcile with its accepted delivery quantities.");
+      if(!Number.isFinite(expected)||!Number.isFinite(invoiced)||invoiced+1<expected)issues.push("Purchase order "+(o.number||o.id)+" has accepted deliveries not fully matched to supplier invoices.");
     });
     const assignments=linked("assignments");unique("Workforce assignments",assignments);assignments.filter(x=>x.status==="Active").forEach(x=>issues.push("Workforce assignment remains active: "+(x.role||x.id)+"."));
     const workers=new Set(assignments.filter(x=>x.status==="Active").map(x=>String(x.workerId||"")).filter(Boolean));
