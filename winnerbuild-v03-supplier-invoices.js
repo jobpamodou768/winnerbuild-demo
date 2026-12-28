@@ -12,6 +12,23 @@ const validDate=s=>!!window.WBFinanceIntegrity&&window.WBFinanceIntegrity.validD
 const cents=n=>Math.round(Number(n)*100), money=n=>"D"+(Number(n||0)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const supplier=id=>suppliers().find(x=>x.id===id), item=id=>items().find(x=>x.id===id);
 const order=id=>orders().find(x=>x.id===id), cashEntry=id=>cash().find(x=>x.id===id);
+const sourceReviewForOrder=o=>{
+ if(!o)return "Linked purchase order is unavailable.";
+ const estimates=(companyData().estimates||[]).filter(e=>e&&e.id===o.estimateId);
+ if(estimates.length!==1)return "Linked estimate is missing or duplicated.";
+ const e=estimates[0],index=Number(o.estimateLineIndex),line=Number.isInteger(index)&&Array.isArray(e.items)?e.items[index]:null;
+ if(e.sourceReviewRequired||!e.procurementApprovedAt||e.status!=="Ready for review")return e.sourceReviewReason||"Estimate approval is withdrawn or source review is required.";
+ if(!line||!line.sourceId)return "Estimate line has no technical source link.";
+ const sources=(companyData().technicalRecords||[]).filter(x=>x&&x.id===line.sourceId);
+ if(sources.length!==1)return "Technical source is missing or duplicated.";
+ const source=sources[0];
+ if(source.estimateReviewStatus!=="Accepted"||source.projectId!==line.sourceProjectId||source.sourceRef!==line.sourceRef||String(source.revision||"")!==String(line.sourceRevision||"")||Number(source.quantity)!==Number(line.qty)||source.unit!==line.unit||String(source.drawingId||"")!==String(line.sourceDrawingId||""))return "Technical source changed or is no longer accepted.";
+ if(o.technicalSourceId!==line.sourceId||String(o.technicalSourceRevision||"")!==String(line.sourceRevision||"")||String(o.technicalSourceRef||"")!==String(line.sourceRef||"")||String(o.projectId||"")!==String(line.sourceProjectId||""))return "Purchase order source snapshot no longer matches its estimate line.";
+ if(line.sourceDrawingId){const drawings=window.WBGetDrawingRevisions?window.WBGetDrawingRevisions(line.sourceProjectId).filter(x=>x&&x.id===line.sourceDrawingId):[];if(drawings.length!==1||String(drawings[0].revision||"")!==String(line.sourceDrawingRevision||""))return "Linked drawing revision changed or is unavailable.";}
+ const pkg=window.WBGetCoordinatedPackageStatus?window.WBGetCoordinatedPackageStatus(line.sourceProjectId):null;
+ if(pkg&&pkg.sheetCount&&line.sourceRevision!==""&&Number.isFinite(Number(String(line.sourceRevision).replace(/^R/i,"")))&&Number(String(line.sourceRevision).replace(/^R/i,""))!==Number(pkg.designRevision))return "Technical source belongs to an earlier design revision.";
+ return "";
+};
 const acceptedForOrder=o=>{
  if(!o||!window.WBFinanceIntegrity.validCentsAmount(o.unitPrice,true)||!Number.isFinite(Number(o.quantity))||Number(o.quantity)<=0)return NaN;
  const rows=receipts().filter(r=>r.orderId===o.id),ids=new Set(),numbers=new Set();
@@ -76,15 +93,15 @@ function invoiceRows(){
  if(!invoices().length)return '<p class="inv-empty">No supplier invoices recorded yet.</p>';
  return invoices().slice().reverse().map(i=>{
   const paid=invoicePaid(i),total=cents(i.amount),bad=allocations().some(a=>a.invoiceId===i.id&&(!validAllocation(a)||cashState(cashEntry(a.cashTransactionId))==="invalid")),reversed=allocations().some(a=>a.invoiceId===i.id&&cashState(cashEntry(a.cashTransactionId))==="reversed");
-  const credited=invoiceCredited(i),balance=invoiceBalance(i);const status=bad?"Payment link needs review":balance===0&&credited>0?"Settled by payment / credit":reversed&&paid===0?"Payment reversed":reversed?"Partly reversed":paid===0?"Unpaid":paid>=total?"Paid in full":"Part-paid";
-  return '<article class="inv-record"><div><strong>'+esc(i.reference)+' · '+money(total)+'</strong><small>'+esc(supplier(i.supplierId)?.name||"Supplier unavailable")+' · '+esc(item(order(i.orderId)?.itemId)?.name||"Item unavailable")+'</small><small>Invoice '+fmtDate(i.invoiceDate)+' · Due '+fmtDate(i.dueDate)+' · PO '+esc(order(i.orderId)?.number||"Unavailable")+'</small><small>Cash allocated: '+money(paid)+' · Credits: '+money(invoiceCredited(i))+' · Balance due: '+money(invoiceBalance(i))+'</small></div><span class="inv-tag">'+status+'</span></article>';
+  const credited=invoiceCredited(i),balance=invoiceBalance(i),sourceIssue=sourceReviewForOrder(order(i.orderId));const status=bad?"Payment link needs review":balance===0&&credited>0?"Settled by payment / credit":reversed&&paid===0?"Payment reversed":reversed?"Partly reversed":paid===0?"Unpaid":paid>=total?"Paid in full":"Part-paid";
+  return '<article class="inv-record"><div><strong>'+esc(i.reference)+' · '+money(total)+'</strong><small>'+esc(supplier(i.supplierId)?.name||"Supplier unavailable")+' · '+esc(item(order(i.orderId)?.itemId)?.name||"Item unavailable")+'</small><small>Invoice '+fmtDate(i.invoiceDate)+' · Due '+fmtDate(i.dueDate)+' · PO '+esc(order(i.orderId)?.number||"Unavailable")+'</small><small>Cash allocated: '+money(paid)+' · Credits: '+money(invoiceCredited(i))+' · Balance due: '+money(invoiceBalance(i))+'</small>'+(sourceIssue?'<small><strong>Source review required:</strong> '+esc(sourceIssue)+'</small>':'')+'</div><span class="inv-tag">'+status+'</span></article>';
  }).join("");
 }
 function allocationRows(){
  if(!allocations().length)return '<p class="inv-empty">No invoice payment allocations yet.</p>';
  return allocations().slice().reverse().map(a=>{
-  const i=invoices().find(x=>x.id===a.invoiceId),c=cashEntry(a.cashTransactionId),state=cashState(c),problem=!i||!validAllocation(a)||state==="invalid",label=state==="reversed"?"Reversed — excluded from paid balance":problem?"Review required":"Linked to existing cash ledger entry";
-  return '<article class="inv-record"><div><strong>'+money(cents(a.amount))+' allocated</strong><small>Invoice: '+esc(i?.reference||"Missing invoice")+' · Cash entry: '+esc(c?.id||"Missing cash entry")+'</small><small>Recorded payment date: '+fmtDate(c?.date)+' · '+label+'</small></div><span class="inv-tag">'+(state==="reversed"?"Reversed":problem?"Exception":"Linked")+'</span></article>';
+  const i=invoices().find(x=>x.id===a.invoiceId),c=cashEntry(a.cashTransactionId),state=cashState(c),sourceIssue=i&&sourceReviewForOrder(order(i.orderId)),problem=!i||!validAllocation(a)||state==="invalid",label=state==="reversed"?"Reversed — excluded from paid balance":problem?"Review required":"Linked to existing cash ledger entry";
+  return '<article class="inv-record"><div><strong>'+money(cents(a.amount))+' allocated</strong><small>Invoice: '+esc(i?.reference||"Missing invoice")+' · Cash entry: '+esc(c?.id||"Missing cash entry")+'</small><small>Recorded payment date: '+fmtDate(c?.date)+' · '+label+'</small>'+(sourceIssue?'<small><strong>Source review required:</strong> '+esc(sourceIssue)+'</small>':'')+'</div><span class="inv-tag">'+(state==="reversed"?"Reversed":problem?"Exception":"Linked")+'</span></article>';
  }).join("");
 }
 function render(){
