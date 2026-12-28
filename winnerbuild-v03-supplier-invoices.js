@@ -13,7 +13,7 @@ const cents=n=>Math.round(Number(n)*100), money=n=>"D"+(Number(n||0)/100).toLoca
 const supplier=id=>suppliers().find(x=>x.id===id), item=id=>items().find(x=>x.id===id);
 const order=id=>orders().find(x=>x.id===id), cashEntry=id=>cash().find(x=>x.id===id);
 const acceptedForOrder=o=>{
- if(!o||!Number.isFinite(Number(o.unitPrice))||Number(o.unitPrice)<0||!Number.isFinite(Number(o.quantity))||Number(o.quantity)<=0)return NaN;
+ if(!o||!window.WBFinanceIntegrity.validCentsAmount(o.unitPrice,true)||!Number.isFinite(Number(o.quantity))||Number(o.quantity)<=0)return NaN;
  const rows=receipts().filter(r=>r.orderId===o.id),ids=new Set(),numbers=new Set();
  let value=0,acceptedTotal=0;
  for(const r of rows){
@@ -65,7 +65,7 @@ function eligibleOrders(){
  return orders().filter(o=>{
   const s=supplier(o.supplierId),it=item(o.itemId),accepted=acceptedForOrder(o);
   const already=invoices().filter(i=>i.orderId===o.id).reduce((n,i)=>n+cents(i.amount),0);
-  return s&&it&&validDate(o.date)&&Number.isFinite(Number(o.unitPrice))&&Number(o.unitPrice)>=0&&accepted>already&&o.status!=="Cancelled";
+  return s&&it&&validDate(o.date)&&window.WBFinanceIntegrity.validCentsAmount(o.unitPrice,true)&&accepted>already&&o.status!=="Cancelled";
  });
 }
 function invoiceRows(){
@@ -119,7 +119,7 @@ panel.addEventListener("submit",e=>{
   if(invoices().some(i=>i.supplierId===o.supplierId&&String(i.reference||"").trim().toLowerCase()===reference.toLowerCase())){error.textContent="This supplier invoice reference already exists. Review the existing invoice instead of duplicating it.";return;}
   const accepted=acceptedForOrder(o),already=invoices().filter(i=>i.orderId===o.id).reduce((n,i)=>n+cents(i.amount),0),requested=cents(amount);
   if(!window.WBFinanceIntegrity.validCentsAmount(amount)||requested>accepted-already){error.textContent="Invoice amount exceeds the value of accepted deliveries that have not yet been invoiced.";return;}
-  if(!validDate(o.date)||!Number.isFinite(Number(o.unitPrice))||Number(o.unitPrice)<0||!Number.isFinite(accepted)||accepted<=0){error.textContent="The linked order or accepted delivery history is inconsistent. Review procurement records first.";return;}
+  if(!validDate(o.date)||!window.WBFinanceIntegrity.validCentsAmount(o.unitPrice,true)||!Number.isFinite(accepted)||accepted<=0){error.textContent="The linked order or accepted delivery history is inconsistent. Review procurement records first.";return;}
   const x={id:uid(),supplierId:o.supplierId,orderId:o.id,projectId:o.projectId||"",itemId:o.itemId,reference,invoiceDate,dueDate,amount:requested/100,currency:"GMD",notes:$("inv-notes").value.trim(),created:new Date().toISOString()};
   invoices().push(x);audit("Recorded supplier invoice","Supplier invoice",x.id,reference+" · "+money(requested));save();render();return;
  }
