@@ -123,7 +123,7 @@ The absence of edit/delete controls protects references by making these master r
 
 ## Regression coverage added
 
-`tests/project-reference-integrity.spec.js` contains forty Playwright scenarios:
+`tests/project-reference-integrity.spec.js` contains forty-three Playwright scenarios:
 
 1. Project deletion is blocked when a work-progress record references the project.
 2. Renaming a project updates the displayed project label in contract views through the stable project ID.
@@ -223,12 +223,27 @@ The absence of edit/delete controls protects references by making these master r
 - Added Playwright scenario 40 to cover a superseded linked drawing causing a previously approved estimate to be flagged and its stored procurement approval withdrawn. The test is authored only and has not been executed in a browser.
 - The estimate refresh is a browser-local validation safeguard. It is not a signed approval workflow, server-side revocation mechanism, or immutable audit event. A production implementation must enforce approval revocation and downstream order review on the server, with actor, timestamp, reason and append-only history.
 
+
+## Project completion and financial closeout dependency audit
+
+- Project status changes to `Completed` are now blocked unless a local cross-module closeout check finds no unresolved operational or recorded financial dependencies. Other project status changes remain available.
+- The closeout check validates the project's milestone register and requires each linked milestone's latest dated progress update to record 100%. Missing/duplicate milestone IDs fail closed.
+- Unresolved risks, open delay events, draft/submitted variations, unfinished recovery plans, active workforce assignments, open purchase orders and unreturned equipment allocations block completion.
+- Contracts still marked `Signed` or `Active` block completion until their owning contract record is formally updated to a completed or terminated status.
+- Workforce `Amount due` records not marked `Paid` block completion for workers with active assignments to the project. Pay records currently do not carry a project ID, so this is deliberately conservative: a due record for a worker actively assigned to the project is treated as potentially related.
+- Open project finance obligations block completion. Supplier invoices linked to the project are checked against recorded, unreversed cash-payment allocations and approved credit notes; unpaid balances or inconsistent payment links block completion.
+- Accepted quantities on received or partially closed purchase orders must reconcile to delivery records and be fully matched to supplier invoice totals before completion. Unresolved supplier returns must be covered by accepted replacement quantities and/or approved supplier credits.
+- The closeout check reads Finance and supplier-invoice registers but does not modify Finance source files or any financial transaction. It does not create, settle, reverse or rewrite an obligation, invoice, payment, credit note, receipt or order.
+- Added three Playwright scenarios (41–43): closeout is blocked by cross-module operational dependencies, clean project completion remains possible, and open payables/unpaid supplier invoices block completion. These tests are authored only and have not been executed in a browser.
+- This is a local browser safeguard, not a financial close certificate, legal contract discharge, statutory accounting process, server-side authorization control or immutable audit event. Production closeout needs role-authorized review and append-only evidence for each financial and contractual clearance.
+
+
 ## Verification boundary
 
 - Source changes and the new test file were committed to the isolated audit branch.
 - Branch comparison is recorded separately after each audit batch; the branch remains isolated from the baseline.
-- The forty Playwright scenarios have **not** been executed in a browser. Drawing-editor and trade-package save guards still have no dedicated runtime scenarios. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
-- The coordinated starter-plan, technical-workflow, trade-package and estimating JavaScript modules and the 40-scenario Playwright test file passed syntax-only parsing. This is not a substitute for browser execution or behavioural testing.
+- The forty-three Playwright scenarios have **not** been executed in a browser. Drawing-editor and trade-package save guards still have no dedicated runtime scenarios. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
+- The coordinated starter-plan, technical-workflow, trade-package and estimating JavaScript modules and the 43-scenario Playwright test file passed syntax-only parsing. This is not a substitute for browser execution or behavioural testing.
 - Supplier and inventory master records currently have no edit/delete UI; equipment asset identity fields likewise have no direct edit/delete UI. C-109 now fails closed on duplicate/missing evaluation IDs, quotation IDs or supplier IDs before quote changes/submission. These browser-local guards are not substitutes for backend uniqueness constraints.
 - This is not browser-runtime verification, backend authorization, tenant isolation, immutable audit logging, or production-readiness certification.
 - Finance files were not changed. No merge to `main`, production deployment, or paid build activity was performed.
