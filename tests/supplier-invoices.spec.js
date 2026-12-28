@@ -698,4 +698,55 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     await expect(page.locator("#inv-form button[type=submit]")).toBeDisabled();
   });
 
+
+  test("preserves supplier invoice capture and payment reconciliation while warning on a stale purchase-order source", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.estimates = [{
+        id: "estimate-stale-source", title: "Bungalow estimate", status: "Ready for review",
+        procurementApprovedAt: "2026-12-01T08:00:00.000Z",
+        sourceReviewRequired: true,
+        sourceReviewReason: "A newer drawing revision requires estimate review.",
+        items: [{ sourceId: "technical-old", sourceProjectId: "p1", sourceRef: "TECH-01",
+          sourceRevision: "R1", qty: 10, unit: "bag" }]
+      }];
+      Object.assign(c.purchaseOrders[0], {
+        estimateId: "estimate-stale-source", estimateLineIndex: 0,
+        technicalSourceId: "technical-old", technicalSourceRevision: "R1",
+        technicalSourceRef: "TECH-01"
+      });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await page.locator("#inv-order").selectOption("po-1");
+    await page.locator("#inv-reference").fill("INV-STALE-SOURCE");
+    await page.locator("#inv-date").fill("2026-12-02");
+    await page.locator("#inv-amount").fill("4000");
+    await page.locator("#inv-form button[type=submit]").click();
+    await expect(page.getByText("INV-STALE-SOURCE · D4,000.00")).toBeVisible();
+    await expect(page.locator(".inv-record").filter({ hasText: "INV-STALE-SOURCE" }))
+      .toContainText("Source review required");
+    await page.locator("#inv-cash").selectOption("cash-1");
+    await page.locator("#inv-target").selectOption({ label: /INV-STALE-SOURCE/ });
+    await page.locator("#inv-allocation-amount").fill("2500");
+    await page.locator("#inv-allocation-form button[type=submit]").click();
+    await expect(page.locator("#inv-allocation-error")).toBeEmpty();
+    await expect(page.locator(".inv-record").filter({ hasText: "INV-STALE-SOURCE" }))
+      .toContainText("Source review required");
+    const records = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return {
+        invoiceCount: c.supplierInvoices.length,
+        allocationCount: c.supplierInvoiceAllocations.length,
+        amount: c.supplierInvoices[0].amount,
+        allocated: c.supplierInvoiceAllocations[0].amount
+      };
+    });
+    expect(records).toEqual({ invoiceCount: 1, allocationCount: 1, amount: 4000, allocated: 2500 });
+  });
+
 });
