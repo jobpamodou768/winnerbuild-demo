@@ -573,4 +573,37 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     expect(result).toBe(0);
   });
 
+  test("blocks closing an equipment allocation when later stock returns leave insufficient units", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.inventoryItems[0].kind = "Equipment";
+      c.assetAllocations = [{ id: "allocation-after-receipt", itemId: "item-1", quantity: 2,
+        person: "Site crew", projectId: "p1", date: "2026-12-02", returned: false }];
+      const ret = { id: "return-after-allocation", number: "RET-AFTER-ALLOC", receiptId: "grn-1",
+        receiptNumber: "GRN-0001", orderId: "po-partial", itemId: "item-1", supplierId: "sup-1",
+        projectId: "p1", quantity: 3, date: "2026-12-03", reason: "Supplier return after inspection",
+        inspector: "Storekeeper" };
+      c.supplierReturns = [ret];
+      c.stockMovements.push({ id: "return-after-allocation-move", itemId: "item-1", quantity: -3,
+        type: "Supplier return", date: ret.date, projectId: "p1", orderId: "po-partial",
+        receiptId: "grn-1", receiptNumber: "GRN-0001", supplierReturnId: ret.id,
+        returnNumber: ret.number });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="allocations"]').click();
+    await page.locator('[data-pr-return="allocation-after-receipt"]').click();
+    await expect(page.locator("#pr-error")).toContainText("allocation or asset history is inconsistent");
+    const result = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.assetAllocations[0];
+    });
+    expect(result.returned).toBe(false);
+    expect(result.returnDate).toBeUndefined();
+  });
+
 });
