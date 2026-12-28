@@ -17,7 +17,8 @@
   const attendance=()=>arr("attendance");
   const pay=()=>arr("payRecords");
   const progressRecords=()=>arr("workProgressRecords");
-  const worker=id=>workers().find(x=>x.id===id);
+  const worker=id=>{const matches=workers().filter(x=>String(x.id)===String(id));return matches.length===1?matches[0]:null;};
+  const workerHasHistory=id=>assignments().some(x=>String(x.workerId)===String(id))||attendance().some(x=>String(x.workerId)===String(id))||progressRecords().some(x=>String(x.workerId)===String(id))||pay().some(x=>String(x.workerId)===String(id));
   const projectName=id=>(projects().find(p=>String(p.id)===String(id))||{}).name||"Project not linked";
   const opts=(items,selected)=>items.map(x=>'<option value="'+esc(x[0])+'" '+(String(x[0])===String(selected)?"selected":"")+'>'+esc(x[1])+'</option>').join("");
   const field=(label,id,type="text",value="",extra="")=>'<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></div>';
@@ -102,7 +103,11 @@
     const b=e.target.closest("[data-wf]");if(!b)return;
     const id=b.dataset.id;
     if(b.dataset.wf==="new-worker"){editingWorker=null;$("wf-editor").innerHTML=workerForm(null);}
-    if(b.dataset.wf==="edit-worker"){editingWorker=JSON.parse(JSON.stringify(worker(id)));renderWorkers();}
+    if(b.dataset.wf==="edit-worker"){
+      const matches=workers().filter(x=>String(x.id)===String(id));
+      if(matches.length!==1){alert("Worker editing is blocked because the profile is missing or duplicated. Reconcile the worker register first.");return;}
+      editingWorker=JSON.parse(JSON.stringify(matches[0]));renderWorkers();
+    }
     if(b.dataset.wf==="cancel"){editingWorker=null;renderWorkers();}
     if(b.dataset.wf==="delete-worker"){
       const workerMatches=workers().filter(x=>String(x.id)===String(id));
@@ -118,7 +123,13 @@
       e.preventDefault();const val=id=>$(id).value.trim(),d={name:val("wf-name"),trade:$("wf-trade").value,skills:val("wf-skills"),experience:val("wf-experience"),qualification:val("wf-qualification"),type:$("wf-type").value,availability:$("wf-availability").value,phone:val("wf-phone"),contactPermission:$("wf-contact-permission").checked,notes:val("wf-notes")};
       if(d.phone&&!d.contactPermission){$("wf-error").textContent="Confirm permission or another valid lawful basis before storing a phone number.";return;}
       if(d.experience!==""&&(!Number.isInteger(Number(d.experience))||Number(d.experience)<0||Number(d.experience)>80)){$("wf-error").textContent="Enter experience as a whole number from 0 to 80.";return;}
-      const old=form.dataset.id?worker(form.dataset.id):null;if(old)Object.assign(old,d,{updated:new Date().toISOString()});else workers().push({...d,id:uid(),created:new Date().toISOString()});
+      const old=form.dataset.id?worker(form.dataset.id):null;
+      if(form.dataset.id&&!old){$("wf-error").textContent="This worker profile is missing or duplicated. Reconcile the worker register before editing.";return;}
+      if(old&&workerHasHistory(old.id)&&(String(d.name).trim()!==String(old.name).trim()||d.trade!==old.trade)){
+        $("wf-error").textContent="This worker has assignment, attendance, work-progress or pay history. The worker's name and trade are locked to preserve historical records. Update availability, skills or work-related notes instead; use a separate authorised identity-correction process for verified corrections.";
+        return;
+      }
+      if(old)Object.assign(old,d,{updated:new Date().toISOString()});else workers().push({...d,id:uid(),created:new Date().toISOString()});
       editingWorker=null;save();render();return;
     }
     if(form.id==="wf-assignment-form"){
