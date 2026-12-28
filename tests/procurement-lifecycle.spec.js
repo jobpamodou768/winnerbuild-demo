@@ -948,4 +948,61 @@ test.describe("WinnerBuild purchase-order lifecycle", () => {
     await expect(page.getByText(/Available quantity: Reconciliation required bag/)).toBeVisible();
   });
 
+
+  test("flags material consumption when its linked drawing record identifier is duplicated", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.estimates[0].items[0].sourceDrawingId = "drawing-duplicate-id";
+      c.estimates[0].items[0].sourceDrawingRevision = "A";
+      c.technicalRecords[0].drawingId = "drawing-duplicate-id";
+      c.drawings = [
+        { id: "drawing-duplicate-id", projectId: "p1", drawingNo: "S-01", revision: "A", status: "For review" },
+        { id: "drawing-duplicate-id", projectId: "p1", drawingNo: "S-02", revision: "A", status: "For review" }
+      ];
+      c.stockMovements.push({
+        id: "move-consume-duplicate-drawing", number: "USE-DUP-DRAW", itemId: "item-1",
+        quantity: -1, type: "Project consumption", date: "2026-12-03",
+        projectId: "p1", estimateId: "estimate-1", estimateLineIndex: 0,
+        technicalSourceId: "tech-1", technicalSourceRevision: "1",
+        technicalSourceRef: "TECH-1", sourceDrawingId: "drawing-duplicate-id",
+        sourceDrawingRevision: "A"
+      });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="inventory"]').click();
+    await expect(page.getByText(/Available quantity: Reconciliation required bag/)).toBeVisible();
+  });
+
+  test("flags material consumption when the linked drawing revision is duplicated", async ({ page }) => {
+    await seedPartialOrder(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.estimates[0].items[0].sourceDrawingId = "drawing-revision-one";
+      c.estimates[0].items[0].sourceDrawingRevision = "A";
+      c.technicalRecords[0].drawingId = "drawing-revision-one";
+      c.drawings = [
+        { id: "drawing-revision-one", projectId: "p1", drawingNo: "S-01", revision: "A", status: "For review" },
+        { id: "drawing-revision-two", projectId: "p1", drawingNo: "S-01", revision: "A", status: "For review" }
+      ];
+      c.stockMovements.push({
+        id: "move-consume-duplicate-drawing-revision", number: "USE-DUP-REV", itemId: "item-1",
+        quantity: -1, type: "Project consumption", date: "2026-12-03",
+        projectId: "p1", estimateId: "estimate-1", estimateLineIndex: 0,
+        technicalSourceId: "tech-1", technicalSourceRevision: "1",
+        technicalSourceRef: "TECH-1", sourceDrawingId: "drawing-revision-one",
+        sourceDrawingRevision: "A"
+      });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="inventory"]').click();
+    await expect(page.getByText(/Available quantity: Reconciliation required bag/)).toBeVisible();
+  });
+
 });
