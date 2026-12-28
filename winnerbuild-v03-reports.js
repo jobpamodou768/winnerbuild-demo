@@ -49,6 +49,7 @@ function render(){
  periodIntegrity.issues.forEach(issue=>registerIssues.add("Reconciliation periods: "+issue));
  const financeAssessments=latestFinanceRecs.map(x=>({record:x,assessment:window.WBFinanceIntegrity?window.WBFinanceIntegrity.assess(x,financeCash):{stale:true,legacy:true}}));
  const financeAuditEvents=arr("financeAuditEvents"),reconciliationEvidence=latestFinanceRecs.map(x=>({record:x,evidence:window.WBFinanceIntegrity?window.WBFinanceIntegrity.assessEvidence(x,financeAuditEvents):{ok:false,issues:["Shared Finance integrity service unavailable."]}})),weakEvidenceCount=reconciliationEvidence.filter(x=>!x.evidence.ok).length;
+ reconciliationEvidence.forEach(x=>x.evidence.issues.forEach(issue=>registerIssues.add("Reconciliation evidence: "+issue)));
  const comparedIds=new Set(periodIntegrity.ok?financeAssessments.filter(x=>!x.assessment.stale).flatMap(x=>Array.isArray(x.record.transactionIds)?x.record.transactionIds.map(String):[]):[]);
  const comparedCash=cashLedgerValid?financeCash.filter(x=>comparedIds.has(String(x.id))):[],uncomparedCash=cashLedgerValid?financeCash.filter(x=>!comparedIds.has(String(x.id))):[];
  const comparedIn=sum(comparedCash.filter(x=>x.direction==="Received"),x=>x.amount),comparedOut=sum(comparedCash.filter(x=>x.direction==="Paid"),x=>x.amount);
