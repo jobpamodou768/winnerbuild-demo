@@ -279,4 +279,63 @@ test("pauses workspace access when company IDs are duplicated", async ({ page })
   await expect(page.locator("#recentProjects")).not.toContainText("Workspace one project");
   await expect(page.locator("#recentProjects")).not.toContainText("Workspace two project");
 });
+
+
+test("blocks equipment asset operations when its accepted receipt reference is missing", async ({ page }) => {
+  await seedWorkspace(page, {
+    equipmentAssets: [{
+      id: "asset-orphan", tag: "WB-EQ-ORPHAN", itemId: "item-missing",
+      orderId: "order-missing", receiptId: "receipt-missing",
+      ownership: "Owned", condition: "Good", status: "Active",
+      location: "Demo yard", registeredDate: "2026-01-01", created: "2026-01-01T00:00:00.000Z"
+    }],
+    equipmentAssetEvents: []
+  });
+  await page.getByRole("button", { name: /Procurement/ }).click();
+  await page.getByRole("button", { name: "Individual Asset Register" }).click();
+  await expect(page.getByRole("alert")).toContainText("accepted receipt");
+  await expect(page.getByRole("button", { name: "Register asset units" })).toBeDisabled();
+  const preserved = await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+    return c.equipmentAssets[0].id;
+  });
+  expect(preserved).toBe("asset-orphan");
+});
+
+test("blocks equipment operations when a newly registered asset has lost its registration history", async ({ page }) => {
+  await seedWorkspace(page, {
+    inventoryItems: [{ id: "equipment-item", name: "Concrete mixer", kind: "Equipment", unit: "Each" }],
+    purchaseOrders: [{
+      id: "equipment-order", number: "PO-EQ-1", supplierId: "supplier-1",
+      itemId: "equipment-item", projectId: "", date: "2026-01-01",
+      quantity: 1, received: 1, unitPrice: 1000, status: "Received"
+    }],
+    deliveries: [{
+      id: "equipment-receipt", number: "GRN-EQ-1", orderId: "equipment-order",
+      supplierId: "supplier-1", itemId: "equipment-item", projectId: "",
+      date: "2026-01-02", quantity: 1, acceptedQuantity: 1,
+      rejectedQuantity: 0, condition: "Accepted"
+    }],
+    equipmentAssets: [{
+      id: "asset-history-missing", tag: "WB-EQ-0001", itemId: "equipment-item",
+      orderId: "equipment-order", receiptId: "equipment-receipt", invoiceId: "",
+      acquisitionCost: null, ownership: "Owned", condition: "Good",
+      status: "Active", location: "Demo yard", custodian: "",
+      registeredDate: "2026-01-02", created: "2026-01-02T00:00:00.000Z"
+    }],
+    equipmentAssetEvents: []
+  });
+  await page.getByRole("button", { name: /Procurement/ }).click();
+  await page.getByRole("button", { name: "Individual Asset Register" }).click();
+  await expect(page.getByRole("alert")).toContainText("registration event");
+  await expect(page.getByRole("button", { name: "Register asset units" })).toBeDisabled();
+  const preserved = await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+    const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+    return { assets: c.equipmentAssets.length, events: c.equipmentAssetEvents.length };
+  });
+  expect(preserved).toEqual({ assets: 1, events: 0 });
+});
+
 });
