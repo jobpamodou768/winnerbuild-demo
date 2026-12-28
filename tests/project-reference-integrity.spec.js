@@ -868,4 +868,21 @@ test("blocks technical quantity creation when existing technical record IDs are 
     expect(status.drawings.map(x => x.id)).toEqual(["status-current-sheet"]);
   });
 
+
+  test("drawing revision status rejects sheets with missing or invalid project ownership", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "drawing-status-orphan", name: "Drawing ownership project" }],
+      buildingDesigns: [{ id: "WBD-drawing-status-orphan", projectId: "drawing-status-orphan", revision: 1 }],
+      drawingSheets: [{
+        id: "orphan-drawing-sheet", projectId: "missing-project",
+        designId: "WBD-drawing-status-orphan", designRevision: 1,
+        drawingNo: "A-101", revision: "R1", packageState: "Generated"
+      }]
+    });
+    const status = await page.evaluate(() => window.WBGetDrawingRevisionStatus("drawing-status-orphan"));
+    expect(status.status).toBe("invalid");
+    expect(status.error).toContain("invalid project link");
+    expect(status.drawings).toEqual([]);
+  });
+
 });
