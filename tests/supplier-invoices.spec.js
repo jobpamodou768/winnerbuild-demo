@@ -525,4 +525,18 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
   });
 
 
+
+  test("fails closed when a historical accepted receipt predates its purchase order", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.deliveries[0].date = "2026-11-30";
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await expect(page.locator(".inv-warning")).toContainText("invalid supplier, order, date, reference, amount or accepted-delivery link");
+  });
+
 });
