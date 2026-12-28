@@ -621,4 +621,57 @@ test.describe("WinnerBuild supplier invoice and payment allocation", () => {
     await expect(page.locator(".inv-warning")).toContainText("invalid supplier, order, date, reference, amount or accepted-delivery link");
   });
 
+
+  test("credits only the unfilled value after rejected supplier replacements are redelivered", async ({ page }) => {
+    await seedInvoiceScenario(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.supplierReturns = [{
+        id: "return-redelivery-credit", number: "RET-REDELIVERY-CREDIT",
+        receiptId: "grn-1", receiptNumber: "GRN-0001", orderId: "po-1",
+        itemId: "item-1", supplierId: "sup-1", projectId: "p1",
+        quantity: 1, date: "2026-12-03", reason: "One damaged bag returned"
+      }];
+      c.supplierReplacements = [
+        { id: "replacement-rejected-credit", number: "RPL-REJECTED-CREDIT",
+          supplierReturnId: "return-redelivery-credit", returnNumber: "RET-REDELIVERY-CREDIT",
+          orderId: "po-1", itemId: "item-1", supplierId: "sup-1",
+          deliveredQuantity: 1, acceptedQuantity: 0, rejectedQuantity: 1,
+          quantity: 0, date: "2026-12-04", notes: "First replacement rejected",
+          inspector: "Storekeeper", rejectionReason: "Damaged on arrival" },
+        { id: "replacement-partial-credit", number: "RPL-PARTIAL-CREDIT",
+          supplierReturnId: "return-redelivery-credit", returnNumber: "RET-REDELIVERY-CREDIT",
+          orderId: "po-1", itemId: "item-1", supplierId: "sup-1",
+          deliveredQuantity: 1, acceptedQuantity: 0.5, rejectedQuantity: 0.5,
+          quantity: 0.5, date: "2026-12-05", notes: "Second replacement partly accepted",
+          inspector: "Storekeeper", rejectionReason: "Half the delivery was damaged" }
+      ];
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
+    await page.locator("#inv-order").selectOption("po-1");
+    await page.locator("#inv-reference").fill("INV-REDELIVERY-CREDIT");
+    await page.locator("#inv-date").fill("2026-12-02");
+    await page.locator("#inv-amount").fill("5000");
+    await page.locator("#inv-form button[type=submit]").click();
+
+    await page.locator("#inv-credit-invoice").selectOption({ index: 1 });
+    await page.locator("#inv-credit-return").selectOption("return-redelivery-credit");
+    await page.locator("#inv-credit-reference").fill("CN-REDELIVERY-CREDIT");
+    await page.locator("#inv-credit-date").fill("2026-12-06");
+    await page.locator("#inv-credit-amount").fill("250");
+    await page.locator("#inv-credit-reason").fill("Credit for the half unit not replaced");
+    await page.locator("#inv-credit-form button[type=submit]").click();
+
+    const result = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      return c.supplierCreditNotes.find(x => x.reference === "CN-REDELIVERY-CREDIT");
+    });
+    expect(result.amount).toBe(250);
+    expect(result.approvalStatus).toBe("Pending");
+  });
+
 });
