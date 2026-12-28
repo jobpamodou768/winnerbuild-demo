@@ -214,6 +214,37 @@ test.describe("WinnerBuild individual equipment asset lifecycle", () => {
     await expect(page.getByText(/Rental income · WB-FIN-002 · D1,000.00/)).toBeVisible();
   });
 
+  test("fails closed when reversed equipment cash retains over-allocated invoice and asset costs", async ({ page }) => {
+    await seedEquipmentReceipt(page);
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      const c = state.companies.find(x => x.id === state.activeCompany) || state.companies[0];
+      c.equipmentAssets = [{
+        id: "asset-reversed-over", tag: "WB-REV-OVER-001", itemId: "eq-1",
+        orderId: "po-eq", receiptId: "grn-eq", registeredDate: "2026-12-03",
+        ownership: "Owned", condition: "Good", status: "Active", location: "Main yard"
+      }];
+      c.equipmentAssetFinancialEvents = [{
+        id: "asset-reversed-over-cost", assetId: "asset-reversed-over",
+        type: "Repair cost", date: "2026-12-07", cashTransactionId: "cash-maint-1",
+        amount: 3000, details: "Historical cost linked to reversed payment"
+      }];
+      c.cashTransactions[0].reversedBy = "cash-maint-reversal";
+      c.cashTransactions.push({
+        id: "cash-maint-reversal", direction: "Received", amount: 5000,
+        date: "2026-12-09", counterparty: "Banjul Plant Hire",
+        reference: "REVERSAL PAY-EQ-001", reversalOf: "cash-maint-1"
+      });
+      localStorage.setItem("winnerbuild_demo_v1", JSON.stringify(state));
+    });
+    await page.reload();
+    await page.getByRole("button", { name: /Procurement/ }).click();
+    await page.locator('[data-pr-tab="asset-register"]').click();
+    await expect(page.locator(".inv-warning")).toContainText("cash transaction is over-allocated");
+    await expect(page.locator("#asset-register-form button[type=submit]")).toBeDisabled();
+  });
+
+
   test("preserves reversed equipment cost allocation but excludes it from active cash", async ({ page }) => {
     await seedEquipmentReceipt(page);
     await page.evaluate(() => {
