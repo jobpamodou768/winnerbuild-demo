@@ -3,7 +3,7 @@
 "use strict";
 const panel=document.getElementById("panel-invoices");if(!panel)return;
 const $=id=>document.getElementById(id), companyData=()=>company();
-const arr=k=>{if(!Array.isArray(companyData()[k]))companyData()[k]=[];return companyData()[k];};
+const arr=k=>{const data=companyData();if(data[k]===undefined||data[k]===null){data[k]=[];return data[k];}return Array.isArray(data[k])?data[k]:[];};
 const invoices=()=>arr("supplierInvoices"), allocations=()=>arr("supplierInvoiceAllocations"), creditNotes=()=>arr("supplierCreditNotes"), supplierReturns=()=>arr("supplierReturns"), supplierReplacements=()=>arr("supplierReplacements"), assetCashEvents=()=>arr("equipmentAssetFinancialEvents"), equipmentAssets=()=>arr("equipmentAssets");
 const cash=()=>arr("cashTransactions"), orders=()=>arr("purchaseOrders"), receipts=()=>arr("deliveries"), suppliers=()=>arr("suppliers"), items=()=>arr("inventoryItems");
 const uid=()=> "inv-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
@@ -76,6 +76,8 @@ const paymentAllocated=c=>["active","reversed"].includes(cashState(c))?(allocati
 const audit=(action,type,id,detail)=>{const rows=arr("financeAuditEvents");rows.push({id:uid(),action,recordType:type,recordId:id,detail:String(detail||"").slice(0,180),at:new Date().toISOString()});};
 const fmtDate=s=>esc(s||"Not recorded");
 function validHistory(){
+ const requiredRegisters=["supplierInvoices","supplierInvoiceAllocations","supplierCreditNotes","supplierReturns","supplierReplacements","equipmentAssetFinancialEvents","equipmentAssets","cashTransactions","purchaseOrders","deliveries","suppliers","inventoryItems"];
+ for(const key of requiredRegisters)if(companyData()[key]!==undefined&&companyData()[key]!==null&&!Array.isArray(companyData()[key]))return "Supplier invoice integrity blocked: the "+key+" register is malformed. Existing data was preserved; restore a valid register before continuing.";
  const cashIssues=window.WBFinanceIntegrity.validateCash(cash());if(cashIssues.length)return "Cash reversal history is invalid: "+cashIssues[0];
   if(!validSupplierReturnHistory())return "Supplier return history is invalid or exceeds the accepted quantity on its original receipt. Reconcile supplier returns before processing invoices or credits.";
   if(!validReturnStockHistory())return "Supplier return / replacement records do not reconcile with their stock movements. Reconcile both histories before processing supplier invoices, credits or payments.";
