@@ -98,7 +98,7 @@
       }
       Object.keys(company()).forEach(key=>{if(key!=="estimates")scan(company()[key],key);});
       if(references.length){
-        const modules=[...new Set(references.map(path=>path.split(/[.[]/)[0]))];
+        const modules=[...new Set(references.map(path=>path.split(".")[0].split("[")[0]))];
         alert("This estimate is linked to " + references.length + " downstream record reference(s) in: " + modules.join(", ") + ". Keep the estimate and resolve or close those records in their owning modules first. No records were changed.");
         return;
       }
