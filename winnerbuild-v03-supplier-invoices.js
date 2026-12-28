@@ -79,6 +79,7 @@ function validHistory(){
  const requiredRegisters=["supplierInvoices","supplierInvoiceAllocations","supplierCreditNotes","supplierReturns","supplierReplacements","equipmentAssetFinancialEvents","equipmentAssets","cashTransactions","purchaseOrders","deliveries","suppliers","inventoryItems"];
  for(const key of requiredRegisters)if(companyData()[key]!==undefined&&companyData()[key]!==null&&!Array.isArray(companyData()[key]))return "Supplier invoice integrity blocked: the "+key+" register is malformed. Existing data was preserved; restore a valid register before continuing.";
  const cashIssues=window.WBFinanceIntegrity.validateCash(cash());if(cashIssues.length)return "Cash reversal history is invalid: "+cashIssues[0];
+ const settlement=window.WBFinanceIntegrity.validateSupplierInvoiceSettlement(invoices(),allocations(),creditNotes(),cash());if(!settlement.ok)return "Supplier invoice settlement integrity failed: "+settlement.issues[0];
   if(!validSupplierReturnHistory())return "Supplier return history is invalid or exceeds the accepted quantity on its original receipt. Reconcile supplier returns before processing invoices or credits.";
   if(!validReturnStockHistory())return "Supplier return / replacement records do not reconcile with their stock movements. Reconcile both histories before processing supplier invoices, credits or payments.";
  const ids=new Set(), refs=new Set();
