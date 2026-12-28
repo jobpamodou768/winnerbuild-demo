@@ -1288,8 +1288,7 @@ test("reports malformed and duplicate closeout records separately from valid dec
       supplierInvoiceAllocations: { damaged: true },
       supplierInvoices: []
     });
-    await page.getByRole("button", { name: /Procurement/ }).click();
-    await page.getByRole("button", { name: /Invoices/ }).click();
+    await page.getByRole("button", { name: /Supplier Invoices/ }).click();
     await expect(page.locator("#panel-invoices")).toContainText("supplierInvoiceAllocations register is malformed");
     const saved = await page.evaluate(() => {
       const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
