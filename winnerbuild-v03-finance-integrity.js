@@ -154,9 +154,10 @@ function validateObligations(records,projects,cashRows){
     const linked=links.map(link=>cash.filter(c=>c&&String(c.id)===String(link)));
     if(linked.some(matches=>matches.length!==1)){settledUnverified++;issues.push("Settled obligation "+(id||i+1)+" has a missing or ambiguous cash settlement link.");}
     else{
-     const expected=x.kind==="Receivable"?"Received":"Paid";
-     const bad=linked.flat().some(c=>c.direction!==expected||c.reversalOf||c.reversedBy||!validCentsAmount(c.amount));
-     if(bad){settledUnverified++;issues.push("Settled obligation "+(id||i+1)+" is linked to an invalid, reversed or wrong-direction cash entry.");}
+     const expected=x.kind==="Receivable"?"Received":"Paid",linkedCash=linked.flat();
+     const bad=linkedCash.some(c=>c.direction!==expected||c.reversalOf||c.reversedBy||!validCentsAmount(c.amount));
+     const linkedCents=linkedCash.reduce((sum,c)=>sum+(validCentsAmount(c.amount)?cents(c.amount):0),0),obligationCents=cents(x.amount);
+     if(bad||linkedCents!==obligationCents){settledUnverified++;issues.push("Settled obligation "+(id||i+1)+" has invalid direction/reversal links or linked cash does not exactly equal the obligation amount.");}
     }
    }
   }
