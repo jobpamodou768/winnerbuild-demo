@@ -266,3 +266,14 @@ The absence of edit/delete controls protects references by making these master r
 - Added three Playwright scenarios (44–46): successful evidence capture, preservation of prior closeout records across a later completion, and fail-closed behaviour for a malformed/ambiguous evidence register. These tests are authored only and have not been executed in a browser.
 - The record is browser-local and can be altered by anyone with access to the device/browser storage. It is not cryptographically signed, immutable, server-authoritative, role-approved or tamper-evident. Production closeout reporting must move this append-only event to an authenticated server, bind it to the actor and permission decision, preserve source-document hashes/versions, and use server-enforced write-once history.
 - Finance source files and financial transactions were not modified. The closeout evidence record snapshots linked record identifiers and descriptive status fields; it does not settle, reverse, approve or rewrite financial records.
+
+
+## Project closeout reporting audit
+
+- The existing Reports module now includes a read-only Project closeout evidence section, showing valid local completion decisions, project identity, record timestamp, outstanding-item count captured at the check, and closeout record ID.
+- The report performs basic structural checks before including a closeout entry: nonblank unique record ID, nonblank project ID, Completed decision, parseable timestamp, and matching project identity in the evidence snapshot. Entries failing these checks are counted separately as unusable rather than silently presented as valid decisions.
+- The report does not edit or repair the closeout register, financial records, supplier invoices, obligations, payments, contracts or project status. Refresh and print remain read-only report actions.
+- Added two Playwright scenarios (47–48): valid closeout reporting leaves source evidence unchanged, and duplicate/malformed records are separately identified. Tests are authored only and have not been executed in a browser.
+- The report is an index, not a full evidence dossier. It does not verify source-document contents, certify payment, establish contract discharge, or prove the closeout check was performed by an authorized person. Browser-local records remain editable by someone with access to the device storage.
+- Production reporting requires server-side authenticated access, permission-aware project scoping, immutable evidence storage, source document/version references, actor identity, and auditable export controls. PDF/print output remains a convenience view, not a signed or certified report.
+- Finance source files and transaction registers were not changed.
