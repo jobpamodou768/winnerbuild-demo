@@ -375,3 +375,13 @@ The absence of edit/delete controls protects references by making these master r
 - Approved credit notes reduce invoice balance; Pending and Rejected credit notes do not. Approval rechecks the current invoice balance and return/replacement reconciliation before approval. No cash refund or payment is created by a credit note.
 - Added Playwright scenarios 60 and 61 for chained cash reversals and malformed supplier invoice allocation register preservation. These scenarios are authored only and have not been browser-executed.
 - Finance source module and transaction records were not modified. Changes are limited to shared Finance integrity validation, supplier invoice register handling, tests and audit documentation. Syntax-only verification remains pending; no CI, deployment, merge or billing-dependent workflow was run.
+
+
+### Shared supplier invoice settlement reconciliation
+
+- Added a shared Finance integrity validator for supplier invoice totals, cash payment allocations, approved/pending/rejected credit notes and cash reversals.
+- The validator checks unique invoice/allocation/credit identifiers, exact invoice and cash links, payment direction, supplier identity, dates, whole-cent amounts, aggregate allocations per cash transaction, and payments/approved credits against each invoice total.
+- Reversed payment allocations remain in historical records but are excluded from active paid balances. Pending and rejected credit notes do not reduce outstanding balances; pending notes remain a closeout warning.
+- Supplier invoice processing now uses the shared settlement validator. Reports includes a dedicated supplier invoice settlement section and withholds all its totals if the settlement register is invalid. Project closeout uses the same validated balances and blocks completion on settlement integrity issues or unpaid invoice balances.
+- Added Playwright scenario 62 for a cash payment over-allocated across two invoices. It is authored only and has not been browser-executed.
+- Finance source module and transaction records remain unchanged. This batch modifies shared Finance integrity, supplier invoice validation, project closeout, Reports, tests and audit documentation. No CI, deployment, merge or billing-dependent workflow was run.
