@@ -929,13 +929,13 @@ test("blocks technical quantity creation when existing technical record IDs are 
   test("project completion is blocked while cross-module closeout obligations remain", async ({ page }) => {
     await seedWorkspace(page, {
       projects: [{ id: "closeout-p1", name: "Closeout project", status: "Active" }],
-      milestones: [{ id: "closeout-m1", projectId: "closeout-p1", title: "Foundation", status: "In progress", updates: [{ date: "2026-12-20", percent: 70 }] }],
+      projectMilestones: [{ id: "closeout-m1", projectId: "closeout-p1", title: "Foundation", status: "In progress", updates: [{ date: "2026-12-20", percent: 70 }] }],
       projectRisks: [{ id: "closeout-risk", projectId: "closeout-p1", title: "Unresolved site risk", status: "Open" }],
       projectDelays: [{ id: "closeout-delay", projectId: "closeout-p1", cause: "Material delay", status: "Open" }],
       projectVariations: [{ id: "closeout-var", projectId: "closeout-p1", title: "Pending variation", status: "Submitted" }],
       recoveryPlans: [{ id: "closeout-recovery", projectId: "closeout-p1", title: "Recovery actions", status: "Proposed" }],
       purchaseOrders: [{ id: "closeout-po", number: "PO-CLOSEOUT", projectId: "closeout-p1", status: "Ordered", quantity: 10, received: 0 }],
-      equipmentAllocations: [{ id: "closeout-allocation", projectId: "closeout-p1", returned: false }],
+      assetAllocations: [{ id: "closeout-allocation", projectId: "closeout-p1", returned: false }],
       contracts: [{ id: "closeout-contract", projectId: "closeout-p1", title: "Active works contract", status: "Active" }],
       workers: [{ id: "closeout-worker", name: "Demo worker", trade: "Mason" }],
       assignments: [{ id: "closeout-assignment", projectId: "closeout-p1", workerId: "closeout-worker", status: "Active" }],
@@ -972,6 +972,27 @@ test("blocks technical quantity creation when existing technical record IDs are 
       return state.companies.find(x => x.id === state.activeCompany).projects.find(x => x.id === "closeout-clean-p1").status;
     });
     expect(status).toBe("Completed");
+  });
+
+  test("project completion is blocked by open project payables and unpaid supplier invoices", async ({ page }) => {
+    await seedWorkspace(page, {
+      projects: [{ id: "closeout-finance-p1", name: "Financial closeout project", status: "Active" }],
+      financeObligations: [{ id: "closeout-payable", projectId: "closeout-finance-p1", kind: "Payable", title: "Final subcontractor balance", amount: 900, status: "Open" }],
+      supplierInvoices: [{ id: "closeout-invoice", projectId: "closeout-finance-p1", reference: "INV-OPEN-01", amount: 450 }]
+    });
+    await page.getByRole("button", { name: /Projects/ }).click();
+    await page.locator('[data-project-action="edit"][data-project-id="closeout-finance-p1"]').click();
+    await page.locator("#pStatus").selectOption("Completed");
+    let message = "";
+    page.once("dialog", async dialog => { message = dialog.message(); await dialog.accept(); });
+    await page.locator("#projectForm button[type=submit]").click();
+    expect(message).toContain("Final subcontractor balance");
+    expect(message).toContain("INV-OPEN-01");
+    const status = await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("winnerbuild_demo_v1"));
+      return state.companies.find(x => x.id === state.activeCompany).projects.find(x => x.id === "closeout-finance-p1").status;
+    });
+    expect(status).toBe("Active");
   });
 
 });
