@@ -4,7 +4,7 @@
 const panel=document.getElementById("panel-reports");if(!panel)return;
 const $=id=>document.getElementById(id), c=()=>company();
 const registerIssues=[];
-const arr=k=>{const value=c()[k];if(value==null)return [];if(!Array.isArray(value)){registerIssues.push(k+": register is not an array");return [];}return value;};
+const arr=k=>{const value=c()[k];if(value==null)return [];if(!Array.isArray(value)){registerIssues.push(k+": register is not an array");return [];}return value.filter((record,index)=>{const valid=!!record&&typeof record==="object"&&!Array.isArray(record);if(!valid)registerIssues.push(k+": invalid record at row "+(index+1));return valid;});};
 const esc=s=>String(s??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
 const n=x=>Number.isFinite(Number(x))?Number(x):0, money=x=>"D"+n(x).toLocaleString("en-US",{maximumFractionDigits:2});
 const sum=(xs,f)=>xs.reduce((a,x)=>a+n(f(x)),0);
@@ -15,7 +15,7 @@ function breakdown(title,obj){const ks=Object.keys(obj).sort((a,b)=>obj[b]-obj[a
 function table(title,heads,xs,row){return '<section class="card ri-card"><h2>'+title+'</h2>'+(xs.length?'<div class="ri-table"><table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+xs.map(row).join("")+'</tbody></table></div>':'<p class="ri-empty">No records available.</p>')+'</section>';}
 function render(){
  registerIssues.length=0;
- const co=c(),p=Array.isArray(co.projects)?co.projects:(co.projects==null?[]:(registerIssues.push("projects: register is not an array"),[])),e=arr("estimates"),cl=arr("clients"),ct=arr("contracts"),w=arr("workers"),as=arr("assignments"),att=arr("attendance"),pay=arr("payRecords"),sup=arr("suppliers"),items=arr("inventoryItems"),orders=arr("purchaseOrders"),del=arr("deliveries"),alloc=arr("assetAllocations"),moves=arr("stockMovements"),progress=arr("workProgressRecords"),milestones=arr("projectMilestones"),materialUse=moves.filter(x=>x.type==="Project consumption");
+ const co=c(),p=Array.isArray(co.projects)?co.projects.filter((record,index)=>{const valid=!!record&&typeof record==="object"&&!Array.isArray(record);if(!valid)registerIssues.push("projects: invalid record at row "+(index+1));return valid;}):(co.projects==null?[]:(registerIssues.push("projects: register is not an array"),[])),e=arr("estimates"),cl=arr("clients"),ct=arr("contracts"),w=arr("workers"),as=arr("assignments"),att=arr("attendance"),pay=arr("payRecords"),sup=arr("suppliers"),items=arr("inventoryItems"),orders=arr("purchaseOrders"),del=arr("deliveries"),alloc=arr("assetAllocations"),moves=arr("stockMovements"),progress=arr("workProgressRecords"),milestones=arr("projectMilestones"),materialUse=moves.filter(x=>x.type==="Project consumption");
  const stock=id=>sum(moves.filter(x=>String(x.itemId)===String(id)),x=>x.quantity);
  const held=id=>sum(alloc.filter(x=>String(x.itemId)===String(id)&&!x.returned),x=>x.quantity);
  const low=items.filter(x=>x.kind==="Material"&&stock(x.id)<=n(x.reorder));
