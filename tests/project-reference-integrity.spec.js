@@ -1163,6 +1163,20 @@ test("reports malformed and duplicate closeout records separately from valid dec
     await expect(page.locator("#panel-reports")).toContainText("Drawing lifecycle project");
   });
 
+  test("overlapping reconciliation periods withhold compared and uncompared cash summaries", async ({ page }) => {
+    await seedWorkspace(page, {
+      cashTransactions: [{ id: "period-cash-1", direction: "Received", amount: 300, date: "2026-12-05" }],
+      financeReconciliations: [
+        { id: "period-a", startDate: "2026-12-01", endDate: "2026-12-10", version: 1, created: "2026-12-11T10:00:00Z", status: "Matched", transactionIds: ["period-cash-1"], transactionSnapshot: [{ id: "period-cash-1", direction: "Received", amount: 30000, date: "2026-12-05", projectId: "" }] },
+        { id: "period-b", startDate: "2026-12-08", endDate: "2026-12-15", version: 1, created: "2026-12-16T10:00:00Z", status: "Matched", transactionIds: ["period-cash-1"], transactionSnapshot: [{ id: "period-cash-1", direction: "Received", amount: 30000, date: "2026-12-05", projectId: "" }] }
+      ]
+    });
+    await page.getByRole("button", { name: /Reports/ }).click();
+    await expect(page.locator("#panel-reports")).toContainText("Invalid reconciliation periods");
+    await expect(page.locator("#panel-reports")).toContainText("Saved reconciliation periods overlap");
+    await expect(page.locator("#panel-reports")).toContainText("Withheld");
+  });
+
   test("malformed cash transaction register withholds finance-derived cash metrics", async ({ page }) => {
     await seedWorkspace(page, {
       projects: [{ id: "cash-malformed-p1", name: "Malformed cash project", status: "Active" }],
