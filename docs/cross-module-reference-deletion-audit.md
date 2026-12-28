@@ -64,6 +64,15 @@ The absence of edit/delete controls protects references by making these master r
 
 
 
+### Technical quantities and trade-package identity — additional safeguards
+
+- Technical Quantity Register creation now requires the selected project ID to resolve exactly once. New records are blocked if the existing technical register contains missing or duplicate IDs, if the selected drawing revision does not resolve exactly once inside the selected project, or if the generated record ID collides.
+- The shared `WBAddTechnicalRecord` entry point applies the same project and register identity checks. This protects quantities created by calculators and the coordinated starter-plan workflow, not only manual form submissions.
+- Trade-plan package saving now requires one uniquely identified project, valid and unique package IDs, non-empty package revision metadata, and unique drawing-sheet IDs for that project. Linked drawings must resolve exactly once within that project. Package revision labels remain unique per project, and generated package ID collisions are blocked.
+- Drawing lookup in the trade package view no longer silently selects the first match when duplicate sheet IDs exist.
+- Existing technical records, package revisions and drawing sheets are preserved when a guard fails. No automatic repair, reassignment or deletion is performed.
+- These safeguards are browser-local prototype checks. The new Playwright scenarios are authored but have not been executed; backend uniqueness and authorization controls remain outside this demo audit.
+
 ### Drawing editor workspace and sheet identity — additional safeguard
 
 - Review found that an unsaved drawing could remain in the editor's in-memory state after a company workspace switch was cancelled. The Save action previously relied on the remembered project ID and could therefore attempt to write the old drawing into the newly active company workspace.
@@ -114,7 +123,7 @@ The absence of edit/delete controls protects references by making these master r
 
 ## Regression coverage added
 
-`tests/project-reference-integrity.spec.js` contains eighteen Playwright scenarios:
+`tests/project-reference-integrity.spec.js` contains twenty Playwright scenarios:
 
 1. Project deletion is blocked when a work-progress record references the project.
 2. Renaming a project updates the displayed project label in contract views through the stable project ID.
@@ -134,19 +143,21 @@ The absence of edit/delete controls protects references by making these master r
 16. A new delivery is blocked when an existing receipt's supplier disagrees with its purchase order.
 17. Opening a supplier evaluation is blocked when evaluation IDs are duplicated.
 18. Supplier quotation creation is blocked when supplier IDs are duplicated.
+19. Technical quantity creation is blocked when the selected project ID is duplicated.
+20. Technical quantity creation is blocked when existing technical record IDs are duplicated.
 
 ## Verification boundary
 
 - Source changes and the new test file were committed to the isolated audit branch.
 - Branch comparison is recorded separately after each audit batch; the branch remains isolated from the baseline.
-- The eighteen Playwright scenarios have **not** been executed in a browser. The drawing-editor save guard in this batch has no new runtime scenario yet. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
+- The twenty Playwright scenarios have **not** been executed in a browser. The drawing-editor and trade-package save guards have no dedicated runtime scenarios yet. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
 - Supplier and inventory master records currently have no edit/delete UI; equipment asset identity fields likewise have no direct edit/delete UI. C-109 now fails closed on duplicate/missing evaluation IDs, quotation IDs or supplier IDs before quote changes/submission. These browser-local guards are not substitutes for backend uniqueness constraints.
 - This is not browser-runtime verification, backend authorization, tenant isolation, immutable audit logging, or production-readiness certification.
 - Finance files were not changed. No merge to `main`, production deployment, or paid build activity was performed.
 
 ## Remaining audit work
 
-- Continue the remaining module-by-module review of edit/update paths for stable IDs and dependent snapshots, including generated drawing IDs, technical-record creation IDs, and any remaining design-package update paths.
+- Continue the remaining module-by-module review of coordinated building-design record identity and revision generation, including generated drawing IDs and duplicate/missing building-design IDs.
 - Procurement regression coverage for missing supplier/item references and a receipt/order supplier mismatch has been added; browser execution remains pending.
 - Keep the current JSON export clearly labelled as an all-workspace local demo export. Do not add import or imply company-scoped backup/restore until owner permissions, scope selection, validation, conflict handling and audit behaviour are designed and tested.
 - Keep destructive actions fail-closed; prefer status transitions or retained history for records with operational or financial dependencies.
