@@ -123,7 +123,7 @@ The absence of edit/delete controls protects references by making these master r
 
 ## Regression coverage added
 
-`tests/project-reference-integrity.spec.js` contains twenty Playwright scenarios:
+`tests/project-reference-integrity.spec.js` contains twenty-four Playwright scenarios:
 
 1. Project deletion is blocked when a work-progress record references the project.
 2. Renaming a project updates the displayed project label in contract views through the stable project ID.
@@ -145,19 +145,34 @@ The absence of edit/delete controls protects references by making these master r
 18. Supplier quotation creation is blocked when supplier IDs are duplicated.
 19. Technical quantity creation is blocked when the selected project ID is duplicated.
 20. Technical quantity creation is blocked when existing technical record IDs are duplicated.
+21. Starter-plan design saves are blocked when the selected project ID is duplicated.
+22. Starter-plan design saves are blocked when building-design IDs are duplicated.
+23. Starter-plan generation is blocked when a drawing number is duplicated within an existing design revision.
+24. A site-input change creates a new starter-plan revision while preserving an earlier Technical Workflow quantity snapshot.
+
+## Coordinated starter-plan generator safeguards
+
+- The generator no longer silently selects the first project when the drawing-project selector is empty; a project must be explicitly selected.
+- Building-design saves require every project ID and building-design ID to be present and unique, one design per project, and every design to reference an existing project. Ambiguous or orphaned registers fail closed.
+- Loading a design refuses ambiguous identity and clears stale editor content rather than showing the first matching record.
+- Existing drawing-sheet IDs must be present and unique. Generated sheets must have valid revision metadata, and drawing numbers must be unique within each design revision. Manual sheets are checked for stable IDs but are not misclassified as generated revisions.
+- Generated sheet IDs are checked for collision before any new sheets are appended. Prior sheets are only treated as revisions of the current design when their design identity matches.
+- The package signature now includes site survey, structural design, surveyed boundary points, structural reference locations and foundation quantities, so those changes cannot be mistaken for an unchanged drawing package.
+- Existing technical quantity records are not rewritten when a new design revision is generated; their original source reference, revision and quantity snapshot remain attached to the earlier record. Current-revision checks can therefore distinguish old quantities from the latest design.
+- These remain browser-local safeguards. They do not establish backend uniqueness, authorization, immutable audit history or production tenant isolation.
 
 ## Verification boundary
 
 - Source changes and the new test file were committed to the isolated audit branch.
 - Branch comparison is recorded separately after each audit batch; the branch remains isolated from the baseline.
-- The twenty Playwright scenarios have **not** been executed in a browser. The drawing-editor and trade-package save guards have no dedicated runtime scenarios yet. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
+- The twenty-four Playwright scenarios have **not** been executed in a browser. Drawing-editor and trade-package save guards still have no dedicated runtime scenarios. No GitHub Actions workflow was triggered. Source edits were made through the GitHub file API; browser-runtime behaviour remains unverified.
 - Supplier and inventory master records currently have no edit/delete UI; equipment asset identity fields likewise have no direct edit/delete UI. C-109 now fails closed on duplicate/missing evaluation IDs, quotation IDs or supplier IDs before quote changes/submission. These browser-local guards are not substitutes for backend uniqueness constraints.
 - This is not browser-runtime verification, backend authorization, tenant isolation, immutable audit logging, or production-readiness certification.
 - Finance files were not changed. No merge to `main`, production deployment, or paid build activity was performed.
 
 ## Remaining audit work
 
-- Continue the remaining module-by-module review of coordinated building-design record identity and revision generation, including generated drawing IDs and duplicate/missing building-design IDs.
+- Continue with the next cross-module design audit: drawing revision references consumed by estimating, procurement and issued-to-site controls; verify superseded revisions cannot be selected as current evidence.
 - Procurement regression coverage for missing supplier/item references and a receipt/order supplier mismatch has been added; browser execution remains pending.
 - Keep the current JSON export clearly labelled as an all-workspace local demo export. Do not add import or imply company-scoped backup/restore until owner permissions, scope selection, validation, conflict handling and audit behaviour are designed and tested.
 - Keep destructive actions fail-closed; prefer status transitions or retained history for records with operational or financial dependencies.
