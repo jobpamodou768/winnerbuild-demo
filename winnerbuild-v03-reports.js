@@ -3,8 +3,8 @@
 "use strict";
 const panel=document.getElementById("panel-reports");if(!panel)return;
 const $=id=>document.getElementById(id), c=()=>company();
-const registerIssues=[];
-const arr=k=>{const value=c()[k];if(value==null)return [];if(!Array.isArray(value)){registerIssues.push(k+": register is not an array");return [];}return value.filter((record,index)=>{const valid=!!record&&typeof record==="object"&&!Array.isArray(record);if(!valid)registerIssues.push(k+": invalid record at row "+(index+1));return valid;});};
+const registerIssues=new Set();
+const arr=k=>{const value=c()[k];if(value==null)return [];if(!Array.isArray(value)){registerIssues.add(k+": register is not an array");return [];}return value.filter((record,index)=>{const valid=!!record&&typeof record==="object"&&!Array.isArray(record);if(!valid)registerIssues.push(k+": invalid record at row "+(index+1));return valid;});};
 const esc=s=>String(s??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
 const n=x=>Number.isFinite(Number(x))?Number(x):0, money=x=>"D"+n(x).toLocaleString("en-US",{maximumFractionDigits:2});
 const sum=(xs,f)=>xs.reduce((a,x)=>a+n(f(x)),0);
@@ -14,7 +14,7 @@ function metric(label,value,note){return '<article class="card"><div class="metr
 function breakdown(title,obj){const ks=Object.keys(obj).sort((a,b)=>obj[b]-obj[a]),max=Math.max(1,...ks.map(k=>obj[k]));return '<section class="card ri-card"><h2>'+title+'</h2>'+(ks.length?ks.map(k=>'<div class="ri-bar-row"><div><span>'+esc(k)+'</span><strong>'+obj[k]+'</strong></div><div class="ri-track"><i style="width:'+Math.round(obj[k]/max*100)+'%"></i></div></div>').join(""):'<p class="ri-empty">No records available.</p>')+'</section>';}
 function table(title,heads,xs,row){return '<section class="card ri-card"><h2>'+title+'</h2>'+(xs.length?'<div class="ri-table"><table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+xs.map(row).join("")+'</tbody></table></div>':'<p class="ri-empty">No records available.</p>')+'</section>';}
 function render(){
- registerIssues.length=0;
+ registerIssues.clear();
  const co=c(),p=Array.isArray(co.projects)?co.projects.filter((record,index)=>{const valid=!!record&&typeof record==="object"&&!Array.isArray(record);if(!valid)registerIssues.push("projects: invalid record at row "+(index+1));return valid;}):(co.projects==null?[]:(registerIssues.push("projects: register is not an array"),[])),e=arr("estimates"),cl=arr("clients"),ct=arr("contracts"),w=arr("workers"),as=arr("assignments"),att=arr("attendance"),pay=arr("payRecords"),sup=arr("suppliers"),items=arr("inventoryItems"),orders=arr("purchaseOrders"),del=arr("deliveries"),alloc=arr("assetAllocations"),moves=arr("stockMovements"),progress=arr("workProgressRecords"),milestones=arr("projectMilestones"),materialUse=moves.filter(x=>x.type==="Project consumption");
  const stock=id=>sum(moves.filter(x=>String(x.itemId)===String(id)),x=>x.quantity);
  const held=id=>sum(alloc.filter(x=>String(x.itemId)===String(id)&&!x.returned),x=>x.quantity);
@@ -47,8 +47,9 @@ function render(){
  const registerData=auditedRegisters.map(name=>({name,rows:name==="projects"?p:arr(name)}));
  let duplicateIds=0,orphanProjectLinks=0,ambiguousBudgets=0;
  registerData.forEach(({name,rows})=>{const seen=new Set();rows.forEach((record,index)=>{if(!record||typeof record!=="object"||Array.isArray(record)){registerIssues.push(name+": invalid record at row "+(index+1));return;}if("id" in record){const id=typeof record.id==="string"?record.id.trim():String(record.id??"");if(!id||seen.has(id)){duplicateIds++;registerIssues.push(name+": missing or duplicate record ID");}else seen.add(id);}if(record.projectId!=null&&String(record.projectId).trim()&&!projectIds.has(String(record.projectId))){orphanProjectLinks++;registerIssues.push(name+": record references a missing project");}});});
- financeBudgets.forEach(record=>{if(record&&projectIds.has(String(record.projectId))&&financeBudgets.filter(x=>x&&String(x.projectId)===String(record.projectId)).length>1)ambiguousBudgets++;});
- ambiguousBudgets=Math.round(ambiguousBudgets/2);
+ const ambiguousBudgetProjects=new Set();
+ financeBudgets.forEach(record=>{if(record&&projectIds.has(String(record.projectId))&&financeBudgets.filter(x=>x&&String(x.projectId)===String(record.projectId)).length>1)ambiguousBudgetProjects.add(String(record.projectId));});
+ ambiguousBudgets=ambiguousBudgetProjects.size;
  const closeoutRecords=arr("projectCloseouts");
  const closeoutIds=new Set(),validCloseouts=[],invalidCloseouts=[];
  closeoutRecords.forEach(x=>{
@@ -62,7 +63,7 @@ function render(){
  panel.innerHTML=
  '<div class="heading"><div><h1>Reports & Business Insights</h1><p>Read-only overview of activity across your construction workspace.</p></div><div class="ri-actions"><button class="btn secondary" id="ri-refresh">Refresh report</button><button class="btn primary" id="ri-print">Print / save PDF</button></div></div>'+
  '<div class="notice"><strong>Local demonstration report:</strong> Figures are calculated from records saved in this browser for the selected workspace. They are not audited accounts, independently verified results or proof of payment. This report does not change records.</div>'+
- '<div class="ri-section"><h2>Data quality and reference checks</h2><div class="grid">'+metric("Register warnings",registerIssues.length,"Malformed registers, records or references detected")+metric("Duplicate / missing IDs",duplicateIds,"Across report source registers")+metric("Missing project links",orphanProjectLinks,"Records point to projects not in this workspace")+metric("Ambiguous project budgets",ambiguousBudgets,"More than one budget record for a project")+'</div>'+(registerIssues.length?'<p class="ri-note">Some report source data is incomplete or ambiguous. Affected sections may show partial totals or omit records; do not treat those figures as complete until the source registers are reviewed. The report has not changed the source data.</p>':'<p class="ri-note">Basic register identity and project-link checks found no issues in the registers inspected. This is not a full accounting or source-document validation.</p>')+'</div>' +
+ '<div class="ri-section"><h2>Data quality and reference checks</h2><div class="grid">'+metric("Register warnings",registerIssues.size,"Malformed registers, records or references detected")+metric("Duplicate / missing IDs",duplicateIds,"Across report source registers")+metric("Missing project links",orphanProjectLinks,"Records point to projects not in this workspace")+metric("Ambiguous project budgets",ambiguousBudgets,"More than one budget record for a project")+'</div>'+(registerIssues.length?'<p class="ri-note">Some report source data is incomplete or ambiguous. Affected sections may show partial totals or omit records; do not treat those figures as complete until the source registers are reviewed. The report has not changed the source data.</p>':'<p class="ri-note">Basic register identity and project-link checks found no issues in the registers inspected. This is not a full accounting or source-document validation.</p>')+'</div>' +
  '<div class="ri-section"><h2>Business snapshot</h2><div class="grid">'+
  metric("Projects",p.length,"All recorded statuses")+metric("Project value",money(projVal),"Manually recorded project values")+metric("Estimates",e.length,"Internal estimates · "+money(estVal)+" total")+metric("Clients",cl.length,"Saved client records")+
  metric("Contracts",ct.length,"All recorded contracts and drafts")+metric("Signed / completed contract value",money(signedVal),"Not proof of revenue or collection")+metric("Workers",w.length,"Saved workforce profiles")+metric("Active assignments",active,"Assignments marked Active")+'</div></div>'+
