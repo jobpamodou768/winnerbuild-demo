@@ -63,6 +63,13 @@ Worker profiles can be edited, while assignments, attendance, work-progress and 
 The absence of edit/delete controls protects references by making these master records effectively immutable in the current demo, but it is not a complete lifecycle-management interface. Before real deployment, add explicit deactivation, duplicate-resolution and authorised correction workflows that preserve transaction snapshots and never rewrite historical supplier/item identity.
 
 
+### Existing procurement and equipment corruption guards confirmed
+
+- Purchase-order creation already refuses to proceed when an existing order has a missing supplier, inventory item or estimate-line reference, or duplicated order identifiers.
+- Stock reconciliation returns an invalid balance when stock movements have duplicate/missing IDs, reference missing inventory items, or receipts and orders do not reconcile. Receipt validation also checks that the receipt's supplier, item, project and source references match its purchase order.
+- Equipment validation checks that an asset's accepted receipt, purchase order, inventory item and invoice references resolve consistently. Asset events with missing assets, duplicate event IDs or invalid chronology are rejected.
+- These controls were inspected and retained; this batch did not rewrite procurement or equipment history. Corrupted records remain for authorised reconciliation rather than being auto-deleted.
+
 ### Corruption and recovery checks — third batch
 
 - The schedule module now requires a uniquely identified project before creating a milestone. Progress updates fail closed unless the milestone ID resolves exactly once and its project ID resolves exactly once.
@@ -109,6 +116,6 @@ The absence of edit/delete controls protects references by making these master r
 ## Remaining audit work
 
 - Review every module's edit/update paths for stable IDs and dependent snapshots, especially supplier/item/worker references.
-- Add corruption/tamper-state tests for duplicate IDs, missing linked records, cross-project milestone links and nested source references.
+- Extend regression coverage to missing supplier/item references, receipt/order mismatches, missing equipment history and company-switch/export-import isolation.
 - Review company switching and workspace export/import for cross-tenant reference leakage.
 - Keep destructive actions fail-closed; prefer status transitions or retained history for records with operational or financial dependencies.
