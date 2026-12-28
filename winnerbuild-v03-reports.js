@@ -38,6 +38,7 @@ function render(){
  const msRows=milestones.map(m=>{const u=sortedUpdates(m),rawPct=u.length?n(u[u.length-1].percent):0,pct=Math.max(0,Math.min(100,rawPct)),forecast=msForecast(m),status=pct>=100?"Completed":validProgressDate(m.plannedEnd)&&new Date().toISOString().slice(0,10)>m.plannedEnd?"Overdue":forecast&&validProgressDate(m.plannedEnd)&&forecast>m.plannedEnd?"Forecast at risk":pct>0?"In progress":"Planned";return {m,pct,forecast,status};});
  const financeCash=arr("cashTransactions"),financeOpen=arr("financeObligations").filter(x=>x.status==="Open"),financeBudgets=arr("projectBudgets");
  const cashIntegrityIssues=window.WBFinanceIntegrity?window.WBFinanceIntegrity.validateCash(financeCash):["Shared finance integrity service is unavailable."];
+ if(!Array.isArray(co.cashTransactions))cashIntegrityIssues.push("Cash transaction register is missing or malformed.");
  cashIntegrityIssues.forEach(issue=>registerIssues.add("Cash ledger: "+issue));
  const cashLedgerValid=cashIntegrityIssues.length===0;
  const effectiveFinanceCash=cashLedgerValid?(window.WBFinanceIntegrity?window.WBFinanceIntegrity.effectiveCash(financeCash):financeCash.filter(x=>!x.reversalOf&&!x.reversedBy)):[];
