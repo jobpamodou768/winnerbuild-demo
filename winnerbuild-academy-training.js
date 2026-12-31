@@ -43,6 +43,7 @@ if(i===6)return d.finance.invoice>=0&&d.finance.paid>=0&&d.finance.paid<=d.finan
 return d.done.includes("accounts")&&d.done.includes("receipt");
 }
 function recordEvent(message){d.events.push({at:new Date().toISOString(),message});if(d.events.length>40)d.events=d.events.slice(-40);}
+function invalidateFrom(index){for(const stage of stages.slice(index))d.done=d.done.filter(key=>key!==stage[0]);}
 function render(){
 const host=$("academyConnectedProject");if(!host)return;
 const s=stock(),exc=exceptions(),sum=estimateTotal(),days=d.schedule.foundation+d.schedule.structure+d.schedule.finishes+d.schedule.handover;
@@ -94,11 +95,11 @@ host.innerHTML='<h4>'+c[1]+'</h4><p>'+c[2]+'</p><div class="wbt-options">'+c[3].
 $("wbtCheckChallenge").onclick=()=>{const a=host.querySelector('input[name="wbtAnswer"]:checked'),f=$("wbtChallengeFeedback");if(!a){f.textContent="Choose a response first.";return;}const ok=+a.value===c[4];f.textContent=(ok?"Correct. ":"Review. ")+c[5];if(ok){if(!d.challengeDone.includes(id))d.challengeDone.push(id);save();$("wbtApplyChallenge").disabled=d.appliedChallenges.includes(id);}};
 $("wbtApplyChallenge").onclick=()=>{
 if(!d.challengeDone.includes(id)||d.appliedChallenges.includes(id))return;
-if(id==="short"){d.procurement.blocksAccepted=Math.min(d.procurement.blocksOrdered,2250);d.done=d.done.filter(x=>x!=="receipt"&&x!=="accounts"&&x!=="review");}
-if(id==="absence"){d.workforce.absentMasons=Math.min(d.workforce.masons,1);d.workforce.coverMasons=0;d.done=d.done.filter(x=>x!=="people"&&x!=="review");}
-if(id==="price"){d.estimate.cementRate=Math.round(d.estimate.cementRate*1.1);d.done=d.done.filter(x=>x!=="estimate"&&x!=="orders"&&x!=="receipt"&&x!=="accounts"&&x!=="review");}
-if(id==="delay"){d.schedule.delayDays=5;d.schedule.delayReason="Rain and restricted site access";d.done=d.done.filter(x=>x!=="programme"&&x!=="review");}
-if(id==="invoice"){d.finance.blocksBilled=d.procurement.blocksOrdered;d.finance.invoice=d.finance.blocksBilled*d.estimate.blockRate+d.finance.cementBilled*d.estimate.cementRate;d.finance.paid=Math.min(d.finance.paid,supportedInvoice());d.done=d.done.filter(x=>x!=="accounts"&&x!=="review");}
+if(id==="short"){d.procurement.blocksAccepted=Math.min(d.procurement.blocksOrdered,2250);invalidateFrom(5);}
+if(id==="absence"){d.workforce.absentMasons=Math.min(d.workforce.masons,1);d.workforce.coverMasons=0;invalidateFrom(3);}
+if(id==="price"){d.estimate.cementRate=Math.round(d.estimate.cementRate*1.1);invalidateFrom(1);}
+if(id==="delay"){d.schedule.delayDays=5;d.schedule.delayReason="Rain and restricted site access";invalidateFrom(2);}
+if(id==="invoice"){d.finance.blocksBilled=d.procurement.blocksOrdered;d.finance.invoice=d.finance.blocksBilled*d.estimate.blockRate+d.finance.cementBilled*d.estimate.cementRate;d.finance.paid=Math.min(d.finance.paid,supportedInvoice());invalidateFrom(6);}
 d.appliedChallenges.push(id);recordEvent("Applied site challenge: "+c[1]+". Review downstream stages and exceptions.");if(save()){render();openChallenge(id);$("wbtChallengeFeedback").textContent="Scenario applied. The linked project, downstream checks and exception register have updated."; $("wbtApplyChallenge").disabled=true;}
 };
 }
