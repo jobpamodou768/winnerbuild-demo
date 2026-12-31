@@ -99,12 +99,13 @@ host.innerHTML='<h4>'+c[1]+'</h4><p>'+c[2]+'</p><div class="wbt-options">'+c[3].
 $("wbtCheckChallenge").onclick=()=>{const a=host.querySelector('input[name="wbtAnswer"]:checked'),f=$("wbtChallengeFeedback");if(!a){f.textContent="Choose a response first.";return;}const ok=+a.value===c[4];f.textContent=(ok?"Correct. ":"Review. ")+c[5];if(ok){const before=JSON.stringify(d.challengeDone);if(!d.challengeDone.includes(id))d.challengeDone.push(id);if(save())$("wbtApplyChallenge").disabled=d.appliedChallenges.includes(id);else{d.challengeDone=JSON.parse(before);f.textContent="Could not save the learning result on this device. No scenario was applied.";}}};
 $("wbtApplyChallenge").onclick=()=>{
 if(!d.challengeDone.includes(id)||d.appliedChallenges.includes(id))return;
+const before=JSON.stringify(d);
 if(id==="short"){d.procurement.blocksAccepted=Math.min(d.procurement.blocksOrdered,2250);invalidateFrom(5);}
 if(id==="absence"){d.workforce.absentMasons=Math.min(d.workforce.masons,1);d.workforce.coverMasons=0;invalidateFrom(3);}
 if(id==="price"){d.estimate.cementRate=Math.round(d.estimate.cementRate*1.1);invalidateFrom(1);}
 if(id==="delay"){d.schedule.delayDays=5;d.schedule.delayReason="Rain and restricted site access";invalidateFrom(2);}
 if(id==="invoice"){d.finance.blocksBilled=d.procurement.blocksOrdered;d.finance.invoice=d.finance.blocksBilled*d.estimate.blockRate+d.finance.cementBilled*d.estimate.cementRate;d.finance.paid=Math.min(d.finance.paid,d.finance.invoice,supportedInvoice());invalidateFrom(6);}
-const before=JSON.stringify(d);d.appliedChallenges.push(id);recordEvent("Applied site challenge: "+c[1]+". Review downstream stages and exceptions.");if(save()){render();openChallenge(id);$("wbtChallengeFeedback").textContent="Scenario applied. The linked project, downstream checks and exception register have updated."; $("wbtApplyChallenge").disabled=true;}else{d=JSON.parse(before);$("wbtChallengeFeedback").textContent="Could not save this scenario on the device. The previous training project has been restored.";}
+d.appliedChallenges.push(id);recordEvent("Applied site challenge: "+c[1]+". Review downstream stages and exceptions.");if(save()){render();openChallenge(id);$("wbtChallengeFeedback").textContent="Scenario applied. The linked project, downstream checks and exception register have updated."; $("wbtApplyChallenge").disabled=true;}else{d=JSON.parse(before);$("wbtChallengeFeedback").textContent="Could not save this scenario on the device. The previous training project has been restored.";}
 };
 }
 function init(){
