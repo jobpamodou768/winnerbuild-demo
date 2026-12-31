@@ -34,14 +34,15 @@ if(d.finance.paid>supportedInvoice())x.push("Simulated payments exceed supported
 return x;
 };
 const finiteNonnegative=(...values)=>values.every(v=>Number.isFinite(v)&&v>=0);
+const wholeNonnegative=(...values)=>finiteNonnegative(...values)&&values.every(Number.isInteger);
 function ready(i){
 if(i===0)return !!(d.name.trim()&&d.client.trim()&&d.location.trim()&&Number.isFinite(d.budget)&&d.budget>0);
-if(i===1)return finiteNonnegative(d.estimate.blocks,d.estimate.blockRate,d.estimate.cement,d.estimate.cementRate,d.estimate.labour)&&d.estimate.blocks>0&&d.estimate.cement>0&&estimateTotal()>0&&estimateTotal()<=d.budget;
-if(i===2)return finiteNonnegative(d.schedule.total,d.schedule.foundation,d.schedule.structure,d.schedule.finishes,d.schedule.handover,d.schedule.delayDays)&&d.schedule.total>0&&d.schedule.foundation+d.schedule.structure+d.schedule.finishes+d.schedule.handover>0&&d.schedule.foundation+d.schedule.structure+d.schedule.finishes+d.schedule.handover<=d.schedule.total&&(d.schedule.delayDays===0||!!d.schedule.delayReason.trim());
-if(i===3)return finiteNonnegative(d.workforce.masons,d.workforce.labourers,d.workforce.carpenters,d.workforce.electricians,d.workforce.plumbers,d.workforce.absentMasons,d.workforce.coverMasons)&&d.workforce.masons>0&&d.workforce.labourers>0&&d.workforce.absentMasons<=d.workforce.masons;
-if(i===4)return !!d.procurement.supplier.trim()&&finiteNonnegative(d.procurement.blocksOrdered,d.procurement.cementOrdered)&&d.procurement.blocksOrdered>=d.estimate.blocks&&d.procurement.cementOrdered>=d.estimate.cement;
-if(i===5)return finiteNonnegative(d.procurement.blocksAccepted,d.procurement.cementAccepted)&&d.procurement.blocksAccepted<=d.procurement.blocksOrdered&&d.procurement.cementAccepted<=d.procurement.cementOrdered;
-if(i===6)return finiteNonnegative(d.finance.blocksBilled,d.finance.cementBilled,d.finance.invoice,d.finance.paid)&&d.finance.paid<=d.finance.invoice&&d.finance.paid<=supportedInvoice();
+if(i===1)return wholeNonnegative(d.estimate.blocks,d.estimate.cement)&&finiteNonnegative(d.estimate.blockRate,d.estimate.cementRate,d.estimate.labour)&&d.estimate.blocks>0&&d.estimate.cement>0&&estimateTotal()>0&&estimateTotal()<=d.budget;
+if(i===2)return wholeNonnegative(d.schedule.total,d.schedule.foundation,d.schedule.structure,d.schedule.finishes,d.schedule.handover,d.schedule.delayDays)&&d.schedule.total>0&&d.schedule.foundation+d.schedule.structure+d.schedule.finishes+d.schedule.handover>0&&d.schedule.foundation+d.schedule.structure+d.schedule.finishes+d.schedule.handover<=d.schedule.total&&(d.schedule.delayDays===0||!!d.schedule.delayReason.trim());
+if(i===3)return wholeNonnegative(d.workforce.masons,d.workforce.labourers,d.workforce.carpenters,d.workforce.electricians,d.workforce.plumbers,d.workforce.absentMasons,d.workforce.coverMasons)&&d.workforce.masons>0&&d.workforce.labourers>0&&d.workforce.absentMasons<=d.workforce.masons;
+if(i===4)return !!d.procurement.supplier.trim()&&wholeNonnegative(d.procurement.blocksOrdered,d.procurement.cementOrdered)&&d.procurement.blocksOrdered>=d.estimate.blocks&&d.procurement.cementOrdered>=d.estimate.cement;
+if(i===5)return wholeNonnegative(d.procurement.blocksAccepted,d.procurement.cementAccepted)&&d.procurement.blocksAccepted<=d.procurement.blocksOrdered&&d.procurement.cementAccepted<=d.procurement.cementOrdered;
+if(i===6)return wholeNonnegative(d.finance.blocksBilled,d.finance.cementBilled)&&finiteNonnegative(d.finance.invoice,d.finance.paid)&&d.finance.paid<=d.finance.invoice&&d.finance.paid<=supportedInvoice();
 return d.done.includes("accounts")&&d.done.includes("receipt");
 }
 function recordEvent(message){d.events.push({at:new Date().toISOString(),message});if(d.events.length>40)d.events=d.events.slice(-40);}
@@ -89,7 +90,7 @@ recordEvent(s[1]+" updated; connected project figures recalculated. Downstream s
 if(save()){render();openStage(i);$("wbtFeedback").textContent="Checks passed. The next stage is available. Any dependent stages have been reopened for review; connected effects and exceptions have been recalculated. Saved only in Academy data.";}else{d=JSON.parse(before);$("wbtFeedback").textContent="Could not save training data on this device. Your previous saved data has been restored.";}
 }else{
 d=JSON.parse(before);
-$("wbtFeedback").textContent=i===1?"Estimate must be positive and within budget. Check quantities, rates and budget.":i===2?"Milestone durations must fit within the total programme; delay days must be zero or more.":i===3?"Enter valid counts. Absences cannot exceed allocated masons.":i===4?"Purchase quantities must cover the estimate.":i===5?"Accepted quantities cannot exceed ordered quantities.":i===6?"Payments must not exceed the invoice or the supported value of accepted goods.":"Complete all required fields with valid values.";
+$("wbtFeedback").textContent=i===1?"Block and cement quantities must be whole numbers; rates and labour must be valid, and the estimate must fit the budget.":i===2?"Programme and milestone days must be whole numbers that fit within the total programme; a delay needs a reason.":i===3?"Worker and absence counts must be whole numbers. Absences cannot exceed allocated masons.":i===4?"Ordered quantities must be whole numbers and cover the estimate.":i===5?"Accepted quantities must be whole numbers and cannot exceed ordered quantities.":i===6?"Billed quantities must be whole numbers; payments cannot exceed the invoice or supported accepted-goods value.":"Complete all required fields with valid values.";
 }
 };
 }
