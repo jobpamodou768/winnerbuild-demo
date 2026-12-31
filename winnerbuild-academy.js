@@ -75,6 +75,13 @@ finance:[
 ["Statement reconciliation","#fin-reconcile-form","Compare the ledger with an independent statement for the same period. Investigate differences."],
 ["Separation of duties","#fin-content","Preparing or changing a transaction is different from approving or releasing it. Never bypass required controls."]
 ],
+
+schedule:[
+["Schedule workspace","#panel-schedule","The schedule organises planned activities and milestones. Review the actual controls available in this version."],
+["Milestones and dates","#panel-schedule","A milestone should have a clear description, responsible party and planned date."],
+["Dependencies","#panel-schedule","Some activities cannot begin until earlier work is complete. Identify the predecessor tasks before changing dates."],
+["Delay and recovery","#panel-schedule","When dates slip, record the cause, impact, owner and a realistic recovery action."]
+],
 delivery:[
 ["Delivery control workspace","#panel-delivery","This area tracks execution, progress, risks and delays. Review only the functions available in this build."],
 ["Milestone records","#panel-delivery","A milestone needs a clear description, target date, project and status."],
@@ -96,6 +103,26 @@ settings:[
 };
 
 const LESSONS=MODULES.filter(m=>document.getElementById("panel-"+m.id)&&document.querySelector('.nav button[data-panel="'+m.id+'"]'));
+
+const ACADEMY_QUIZZES={
+dashboard:["What should you do before acting on a dashboard summary?",["Treat the tile as the full record","Open and verify the underlying record","Assume figures are live bank balances"],1,"Dashboard cards summarise information; the source record contains the details."],
+projects:["What is required when changing an existing project's status?",["A reason explaining the change","Only a new colour","No explanation"],0,"A reason preserves context in the project's status history."],
+estimates:["What should you check when an estimate total looks wrong?",["Manually overwrite the total","Units, quantities, rates and wastage on each line","Ignore the difference"],1,"Reliable estimates are built from checked source inputs."],
+calculators:["Can a calculation replace checking site dimensions?",["Yes, always","No, verify dimensions and assumptions","Only if the answer is a whole number"],1,"Calculators process inputs; they cannot verify the measurements entered."],
+settingout:["What must be confirmed before setting out on site?",["Approved drawings and verified site references","Only the screen zoom","An assumed benchmark"],0,"Incorrect references can shift the entire layout."],
+precision:["What should happen when a measurement is outside tolerance?",["Round it until it passes","Record and investigate the deviation","Delete the measurement"],1,"Deviations must remain visible and be handled through the technical process."],
+drawings:["Which drawing should guide current work?",["The latest file someone forwarded","The current approved revision","Any drawing with a familiar title"],1,"Revision and approval status matter; a newer unapproved drawing is not automatically controlling."],
+technical:["When is a technical workflow step complete?",["When someone clicks complete","When required checks and evidence are recorded","When the next task is urgent"],1,"Completion should reflect verified work and evidence."],
+clients:["Why link a contract to the correct client and project?",["To make the screen look complete","To preserve accurate responsibility and reporting","It does not matter"],1,"Correct relationships keep obligations attached to the right parties and project."],
+finance:["What does a reconciliation difference mean?",["Hide it","The records do not agree yet and need investigation","It is automatically profit"],1,"A difference is an exception to investigate, not silently adjust away."],
+workforce:["What is the difference between a worker profile and an assignment?",["They are identical","A profile describes the person; an assignment links them to specific work","An assignment is a bank account"],1,"A person can have one profile and different project assignments over time."],
+schedule:["What is useful to record when a milestone is delayed?",["Only a new date","Cause, impact, responsible action and recovery plan","Nothing until the project ends"],1,"A date change without cause or recovery information does not help manage delivery."],
+procurement:["When should stock increase after a delivery?",["When the purchase order is raised","After delivery is checked and accepted quantities are recorded","When a quotation arrives"],1,"Ordering is not receiving. Stock should reflect accepted goods."],
+delivery:["What is the difference between a risk and a delay?",["No difference","A risk may happen; a delay is already affecting delivery","A delay is always a supplier's fault"],1,"Distinguishing future uncertainty from an actual delay improves reporting."],
+reports:["What should you check before comparing reports?",["Their colours","That reporting period, scope and definitions match","Only the title"],1,"Different scopes or periods can make figures incomparable."],
+settings:["Where is this prototype's company branding stored?",["Securely in the production cloud","Locally in this browser workspace","Automatically on every user's device"],1,"This preview stores branding locally. Secure shared cloud storage is still required."]
+};
+
 const KEY="winnerbuild.academy.v1";
 const read=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||"{}");return v&&typeof v==="object"?v:{}}catch(_){return {}}};
 let state=read(),active=null,step=0,queue=[],queueIndex=0,marked=false;
@@ -168,7 +195,7 @@ function startLesson(id){if(!LESSONS.some(x=>x.id===id))return;active=id;step=0;
 function startTour(){queue=LESSONS.map(m=>m.id);queueIndex=0;active=queue[0];step=0;marked=false;showStep();}
 function next(){
 const m=LESSONS.find(x=>x.id===active);if(!m)return;
-const steps=LESSON_STEPS[m.id]||[[m.name,"#panel-"+m.id,m.what+" "+m.learn]],quiz=m.quiz||{q:"What is the safest way to use this module?",a:["Check source information and permissions","Assume all data is correct","Skip required checks"],correct:0,why:"Verify information and follow required workflows."};
+const steps=LESSON_STEPS[m.id]||[[m.name,"#panel-"+m.id,m.what+" "+m.learn]],q=ACADEMY_QUIZZES[m.id]||["What is the safest way to use this module?",["Check source information and permissions","Assume all data is correct","Skip required checks"],0,"Verify information and follow required workflows."],quiz={q:q[0],a:q[1],correct:q[2],why:q[3]};
 if(step<steps.length-1){step++;showStep();return;}
 if(step===steps.length-1){step++;marked=false;window.__wbAcademyChoice=null;clearSpotlight();coach();return;}
 if(step===steps.length){step++;window.__wbAcademyChoice=null;coach();return;}
