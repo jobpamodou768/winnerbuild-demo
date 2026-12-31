@@ -29,17 +29,19 @@ if(d.workforce.absentMasons>d.workforce.masons)x.push("Recorded mason absences e
 if(d.finance.blocksBilled>d.procurement.blocksAccepted)x.push((d.finance.blocksBilled-d.procurement.blocksAccepted)+" invoiced blocks are unsupported by accepted delivery.");
 if(d.finance.cementBilled>d.procurement.cementAccepted)x.push((d.finance.cementBilled-d.procurement.cementAccepted)+" invoiced cement bags are unsupported by accepted delivery.");
 if(d.finance.invoice>supportedInvoice())x.push("Supplier invoice exceeds supported accepted-goods value by "+money(d.finance.invoice-supportedInvoice())+".");
+if(d.finance.paid>d.finance.invoice)x.push("Simulated payments exceed the supplier invoice.");
 if(d.finance.paid>supportedInvoice())x.push("Simulated payments exceed supported accepted-goods value.");
 return x;
 };
+const finiteNonnegative=(...values)=>values.every(v=>Number.isFinite(v)&&v>=0);
 function ready(i){
-if(i===0)return !!(d.name.trim()&&d.client.trim()&&d.location.trim()&&d.budget>0);
-if(i===1)return estimateTotal()>0&&estimateTotal()<=d.budget&&d.estimate.blocks>0&&d.estimate.cement>0;
-if(i===2)return d.schedule.total>0&&d.schedule.foundation+d.schedule.structure+d.schedule.finishes+d.schedule.handover<=d.schedule.total&&d.schedule.delayDays>=0;
-if(i===3)return d.workforce.masons>0&&d.workforce.labourers>0&&d.workforce.absentMasons<=d.workforce.masons&&d.workforce.coverMasons>=0;
-if(i===4)return d.procurement.blocksOrdered>=d.estimate.blocks&&d.procurement.cementOrdered>=d.estimate.cement;
-if(i===5)return d.procurement.blocksAccepted>=0&&d.procurement.blocksAccepted<=d.procurement.blocksOrdered&&d.procurement.cementAccepted>=0&&d.procurement.cementAccepted<=d.procurement.cementOrdered;
-if(i===6)return d.finance.invoice>=0&&d.finance.paid>=0&&d.finance.paid<=d.finance.invoice&&d.finance.paid<=supportedInvoice();
+if(i===0)return !!(d.name.trim()&&d.client.trim()&&d.location.trim()&&Number.isFinite(d.budget)&&d.budget>0);
+if(i===1)return finiteNonnegative(d.estimate.blocks,d.estimate.blockRate,d.estimate.cement,d.estimate.cementRate,d.estimate.labour)&&d.estimate.blocks>0&&d.estimate.cement>0&&estimateTotal()>0&&estimateTotal()<=d.budget;
+if(i===2)return finiteNonnegative(d.schedule.total,d.schedule.foundation,d.schedule.structure,d.schedule.finishes,d.schedule.handover,d.schedule.delayDays)&&d.schedule.total>0&&d.schedule.foundation+d.schedule.structure+d.schedule.finishes+d.schedule.handover>0&&d.schedule.foundation+d.schedule.structure+d.schedule.finishes+d.schedule.handover<=d.schedule.total&&(d.schedule.delayDays===0||!!d.schedule.delayReason.trim());
+if(i===3)return finiteNonnegative(d.workforce.masons,d.workforce.labourers,d.workforce.carpenters,d.workforce.electricians,d.workforce.plumbers,d.workforce.absentMasons,d.workforce.coverMasons)&&d.workforce.masons>0&&d.workforce.labourers>0&&d.workforce.absentMasons<=d.workforce.masons;
+if(i===4)return !!d.procurement.supplier.trim()&&finiteNonnegative(d.procurement.blocksOrdered,d.procurement.cementOrdered)&&d.procurement.blocksOrdered>=d.estimate.blocks&&d.procurement.cementOrdered>=d.estimate.cement;
+if(i===5)return finiteNonnegative(d.procurement.blocksAccepted,d.procurement.cementAccepted)&&d.procurement.blocksAccepted<=d.procurement.blocksOrdered&&d.procurement.cementAccepted<=d.procurement.cementOrdered;
+if(i===6)return finiteNonnegative(d.finance.blocksBilled,d.finance.cementBilled,d.finance.invoice,d.finance.paid)&&d.finance.paid<=d.finance.invoice&&d.finance.paid<=supportedInvoice();
 return d.done.includes("accounts")&&d.done.includes("receipt");
 }
 function recordEvent(message){d.events.push({at:new Date().toISOString(),message});if(d.events.length>40)d.events=d.events.slice(-40);}
@@ -68,7 +70,7 @@ if(i===3)f=[field("masons","Allocated masons",d.workforce.masons),field("laboure
 if(i===4)f=[field("supplier","Supplier",d.procurement.supplier,"text"),field("blocksOrdered","Blocks ordered",d.procurement.blocksOrdered),field("cementOrdered","Cement bags ordered",d.procurement.cementOrdered)];
 if(i===5)f=[field("blocksAccepted","Accepted blocks",d.procurement.blocksAccepted),field("cementAccepted","Accepted cement bags",d.procurement.cementAccepted)];
 if(i===6)f=[field("blocksBilled","Blocks billed on invoice",d.finance.blocksBilled),field("cementBilled","Cement bags billed on invoice",d.finance.cementBilled),field("invoice","Supplier invoice total (GMD)",d.finance.invoice),field("paid","Simulated payment total (GMD)",d.finance.paid)];
-let explanation=i===5?"Stock available to the training project equals accepted quantities only. Rejected or outstanding goods do not count.":i===6?"Supported value is calculated from the lesser of billed quantity and accepted quantity, multiplied by the estimate rates. Payments cannot exceed that supported value.":i===7?"This report is generated from the current project data. Outstanding issues remain visible; completing this stage does not erase them.":"Changes recalculate the linked project summary and exception register.";
+let explanation=i===5?"Stock available to the training project equals accepted quantities only. Rejected or outstanding goods do not count.":i===6?"Supported value is calculated from the lesser of billed quantity and accepted quantity, multiplied by the estimate rates. Payments cannot exceed the invoice or the supported value of accepted goods.":i===7?"This report is generated from the current project data. Outstanding issues remain visible; completing this stage does not erase them.":"Changes recalculate the linked project summary and exception register.";
 e.innerHTML='<h4>Stage '+(i+1)+': '+s[1]+'</h4><p>'+s[2]+'</p><div class="wbt-form">'+f.map(a=>'<label>'+a.label+'<input id="wbt_'+a.key+'" type="'+a.type+'" '+(a.type==="text"?'':'min="'+a.min+'" step="'+a.step+'"')+' value="'+esc(a.value)+'"></label>').join("")+'</div><p class="wbt-hint">'+explanation+'</p><p id="wbtFeedback" aria-live="polite"></p><button id="wbtSaveStage">Save practice stage & check</button>';
 $("wbtSaveStage").onclick=()=>{
 const val=k=>$("wbt_"+k)?.value??"",num=k=>Number(val(k));
@@ -99,7 +101,7 @@ if(id==="short"){d.procurement.blocksAccepted=Math.min(d.procurement.blocksOrder
 if(id==="absence"){d.workforce.absentMasons=Math.min(d.workforce.masons,1);d.workforce.coverMasons=0;invalidateFrom(3);}
 if(id==="price"){d.estimate.cementRate=Math.round(d.estimate.cementRate*1.1);invalidateFrom(1);}
 if(id==="delay"){d.schedule.delayDays=5;d.schedule.delayReason="Rain and restricted site access";invalidateFrom(2);}
-if(id==="invoice"){d.finance.blocksBilled=d.procurement.blocksOrdered;d.finance.invoice=d.finance.blocksBilled*d.estimate.blockRate+d.finance.cementBilled*d.estimate.cementRate;d.finance.paid=Math.min(d.finance.paid,supportedInvoice());invalidateFrom(6);}
+if(id==="invoice"){d.finance.blocksBilled=d.procurement.blocksOrdered;d.finance.invoice=d.finance.blocksBilled*d.estimate.blockRate+d.finance.cementBilled*d.estimate.cementRate;d.finance.paid=Math.min(d.finance.paid,d.finance.invoice,supportedInvoice());invalidateFrom(6);}
 d.appliedChallenges.push(id);recordEvent("Applied site challenge: "+c[1]+". Review downstream stages and exceptions.");if(save()){render();openChallenge(id);$("wbtChallengeFeedback").textContent="Scenario applied. The linked project, downstream checks and exception register have updated."; $("wbtApplyChallenge").disabled=true;}
 };
 }
