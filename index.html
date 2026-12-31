@@ -105,6 +105,7 @@ table{min-width:0}
     <button data-panel="calculators"><span class="ico">∑</span>Calculators</button>
     <button data-panel="settingout"><span class="ico">⌖</span>Setting Out</button>
     <button data-panel="precision"><span class="ico">∠</span>Precision Centre</button>
+    <button data-panel="planreader"><span class="ico">▣</span>Plan Reader</button>
     <button data-panel="drawings"><span class="ico">▧</span>Drawing Studio</button>
     <button data-panel="technical"><span class="ico">⌁</span>Technical Workflow</button>
     <button data-panel="clients"><span class="ico">♙</span>Clients</button>
@@ -140,6 +141,7 @@ table{min-width:0}
       <div class="card"><div class="toolbar" style="margin-bottom:12px"><input class="search" id="projectSearch" placeholder="Search projects…" oninput="renderProjects()"><span class="muted" id="projectTotal"></span></div><div class="table-wrap"><table><thead><tr><th>PROJECT</th><th>CLIENT</th><th>LOCATION</th><th>START DATE</th><th>CONTRACT VALUE</th><th>STATUS</th><th>PIN</th></tr></thead><tbody id="allProjects"></tbody></table></div></div>
     </section>
     <section class="panel" id="panel-estimates"><div class="heading"><div><h1>Estimating</h1><p>Construction quantities, labour, materials and quotations.</p></div></div><div class="card"><h2>Next development module</h2><p class="muted">The estimating engine will include excavation, blockwork, concrete, reinforcement, roofing, plastering, tiling, painting, labour and wastage calculations.</p><p><strong>Design rule:</strong> every estimate will show its assumptions, quantities, unit rates and exclusions before a quotation is issued.</p></div></section>
+    <section class="panel" id="panel-planreader"></section>
     <section class="panel" id="panel-drawings"><div class="heading"><div><h1>Drawing & Plan Studio</h1><p>Loading project drawing register…</p></div></div></section>
     <section class="panel" id="panel-technical"><div class="heading"><div><h1>Technical Workflow</h1><p>Loading project-linked measurement register…</p></div></div></section>
     <section class="panel" id="panel-precision"><div class="heading"><div><h1>Precision Centre</h1><p>Loading levels and measurement tools…</p></div></div></section>
@@ -240,6 +242,7 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.
 <script src="./winnerbuild-v03-precision-centre.js"></script>
 <script src="./winnerbuild-v03-technical-workflow.js"></script>
 <script src="./winnerbuild-v03-drawing-studio.js"></script>
+<script src="./winnerbuild-v03-plan-reader.js"></script>
 <script src="./winnerbuild-v03-drawing-editor.js"></script>
 <script src="./winnerbuild-v03-trade-plan-package.js"></script>
 <script src="./winnerbuild-v03-coordinated-starter-plans.js"></script>
