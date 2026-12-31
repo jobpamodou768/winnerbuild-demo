@@ -57,7 +57,7 @@ host.innerHTML='<div class="wbt-head"><div><small>ACADEMY ONLY · SIMULATED DATA
 '<section class="wbt-challenges"><div class="wbt-ch-head"><div><h4>Site challenge room</h4><p>Check a response, then explicitly apply it to the simulated project to see the consequences.</p></div><button id="wbtReset">Reset training project</button></div><div class="wbt-ch-list">'+challenges.map(c=>'<button data-wbt-ch="'+c[0]+'">'+c[1]+(d.appliedChallenges.includes(c[0])?" · Applied":d.challengeDone.includes(c[0])?" ✓":"")+'</button>').join("")+'</div><div id="wbtChallenge"></div></section>';
 host.querySelectorAll("[data-wbt-stage]").forEach(b=>b.onclick=()=>openStage(+b.dataset.wbtStage));
 host.querySelectorAll("[data-wbt-ch]").forEach(b=>b.onclick=()=>openChallenge(b.dataset.wbtCh));
-$("wbtReset").onclick=()=>{if(confirm("Reset only this Academy bungalow simulation and its learning progress?")){d=initial();save();render();}};
+$("wbtReset").onclick=()=>{if(confirm("Reset only this Academy bungalow simulation and its learning progress?")){const before=JSON.stringify(d);d=initial();if(save())render();else{d=JSON.parse(before);alert("The training project could not be reset because this device could not save the change. Previous training data was restored.");render();}}};
 }
 const field=(key,label,value,type="number",min=0,step="1")=>({key,label,value,type,min,step});
 function openStage(i){
@@ -83,8 +83,10 @@ if(i===4)d.procurement={...d.procurement,supplier:val("supplier").trim(),blocksO
 if(i===5)d.procurement={...d.procurement,blocksAccepted:num("blocksAccepted"),cementAccepted:num("cementAccepted")};
 if(i===6)d.finance={blocksBilled:num("blocksBilled"),cementBilled:num("cementBilled"),invoice:num("invoice"),paid:num("paid")};
 if(ready(i)){
-if(!d.done.includes(s[0]))d.done.push(s[0]);recordEvent(s[1]+" updated; connected project figures recalculated.");
-if(save()){render();openStage(i);$("wbtFeedback").textContent="Checks passed. The next stage is available. Connected effects and exceptions have been recalculated; saved only in Academy data.";}else{d=JSON.parse(before);$("wbtFeedback").textContent="Could not save training data on this device. Your previous saved data has been restored.";}
+if(!d.done.includes(s[0]))d.done.push(s[0]);
+if(i<7)invalidateFrom(i+1);
+recordEvent(s[1]+" updated; connected project figures recalculated. Downstream stages require review where affected.");
+if(save()){render();openStage(i);$("wbtFeedback").textContent="Checks passed. The next stage is available. Any dependent stages have been reopened for review; connected effects and exceptions have been recalculated. Saved only in Academy data.";}else{d=JSON.parse(before);$("wbtFeedback").textContent="Could not save training data on this device. Your previous saved data has been restored.";}
 }else{
 d=JSON.parse(before);
 $("wbtFeedback").textContent=i===1?"Estimate must be positive and within budget. Check quantities, rates and budget.":i===2?"Milestone durations must fit within the total programme; delay days must be zero or more.":i===3?"Enter valid counts. Absences cannot exceed allocated masons.":i===4?"Purchase quantities must cover the estimate.":i===5?"Accepted quantities cannot exceed ordered quantities.":i===6?"Payments must not exceed the invoice or the supported value of accepted goods.":"Complete all required fields with valid values.";
@@ -94,7 +96,7 @@ $("wbtFeedback").textContent=i===1?"Estimate must be positive and within budget.
 function openChallenge(id){
 const c=challenges.find(x=>x[0]===id),host=$("wbtChallenge");if(!c||!host)return;
 host.innerHTML='<h4>'+c[1]+'</h4><p>'+c[2]+'</p><div class="wbt-options">'+c[3].map((o,i)=>'<label><input type="radio" name="wbtAnswer" value="'+i+'"> '+o+'</label>').join("")+'</div><button id="wbtCheckChallenge">Check response</button><p id="wbtChallengeFeedback" aria-live="polite"></p><button id="wbtApplyChallenge" disabled>Apply scenario to training project</button>';
-$("wbtCheckChallenge").onclick=()=>{const a=host.querySelector('input[name="wbtAnswer"]:checked'),f=$("wbtChallengeFeedback");if(!a){f.textContent="Choose a response first.";return;}const ok=+a.value===c[4];f.textContent=(ok?"Correct. ":"Review. ")+c[5];if(ok){if(!d.challengeDone.includes(id))d.challengeDone.push(id);save();$("wbtApplyChallenge").disabled=d.appliedChallenges.includes(id);}};
+$("wbtCheckChallenge").onclick=()=>{const a=host.querySelector('input[name="wbtAnswer"]:checked'),f=$("wbtChallengeFeedback");if(!a){f.textContent="Choose a response first.";return;}const ok=+a.value===c[4];f.textContent=(ok?"Correct. ":"Review. ")+c[5];if(ok){const before=JSON.stringify(d.challengeDone);if(!d.challengeDone.includes(id))d.challengeDone.push(id);if(save())$("wbtApplyChallenge").disabled=d.appliedChallenges.includes(id);else{d.challengeDone=JSON.parse(before);f.textContent="Could not save the learning result on this device. No scenario was applied.";}}};
 $("wbtApplyChallenge").onclick=()=>{
 if(!d.challengeDone.includes(id)||d.appliedChallenges.includes(id))return;
 if(id==="short"){d.procurement.blocksAccepted=Math.min(d.procurement.blocksOrdered,2250);invalidateFrom(5);}
@@ -102,7 +104,7 @@ if(id==="absence"){d.workforce.absentMasons=Math.min(d.workforce.masons,1);d.wor
 if(id==="price"){d.estimate.cementRate=Math.round(d.estimate.cementRate*1.1);invalidateFrom(1);}
 if(id==="delay"){d.schedule.delayDays=5;d.schedule.delayReason="Rain and restricted site access";invalidateFrom(2);}
 if(id==="invoice"){d.finance.blocksBilled=d.procurement.blocksOrdered;d.finance.invoice=d.finance.blocksBilled*d.estimate.blockRate+d.finance.cementBilled*d.estimate.cementRate;d.finance.paid=Math.min(d.finance.paid,d.finance.invoice,supportedInvoice());invalidateFrom(6);}
-d.appliedChallenges.push(id);recordEvent("Applied site challenge: "+c[1]+". Review downstream stages and exceptions.");if(save()){render();openChallenge(id);$("wbtChallengeFeedback").textContent="Scenario applied. The linked project, downstream checks and exception register have updated."; $("wbtApplyChallenge").disabled=true;}
+const before=JSON.stringify(d);d.appliedChallenges.push(id);recordEvent("Applied site challenge: "+c[1]+". Review downstream stages and exceptions.");if(save()){render();openChallenge(id);$("wbtChallengeFeedback").textContent="Scenario applied. The linked project, downstream checks and exception register have updated."; $("wbtApplyChallenge").disabled=true;}else{d=JSON.parse(before);$("wbtChallengeFeedback").textContent="Could not save this scenario on the device. The previous training project has been restored.";}
 };
 }
 function init(){
@@ -113,5 +115,5 @@ const section=document.createElement("section");section.style.cssText="margin-to
 const lab=$("academyLabPanel");if(lab)lab.insertAdjacentElement("beforebegin",section);else panel.appendChild(section);render();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
-window.WinnerBuildAcademyTraining={getProject:()=>JSON.parse(JSON.stringify(d)),getExceptions:()=>exceptions(),getSupportedInvoice:supportedInvoice,reset:()=>{d=initial();save();render();}};
+window.WinnerBuildAcademyTraining={getProject:()=>JSON.parse(JSON.stringify(d)),getExceptions:()=>exceptions(),getSupportedInvoice:supportedInvoice,reset:()=>{const before=JSON.stringify(d);d=initial();if(save())render();else d=JSON.parse(before);}};
 })();
