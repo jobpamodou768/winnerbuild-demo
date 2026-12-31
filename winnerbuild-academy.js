@@ -18,6 +18,83 @@ const MODULES=[
 {id:"reports",name:"Reports",icon:"▥",what:"Understand project, finance, workforce and business performance information.",learn:"Check the reporting period, source records and limitations before sharing a report.",task:"Open Reports and identify which business area you would review first."},
 {id:"settings",name:"Settings",icon:"⚙",what:"Manage workspace preferences, company identity, branding and configuration.",learn:"Review the company profile and branding. Only people with permission should change workspace settings.",task:"Find the company profile and identify where the motto and brand colours are set."}
 ];
+
+const LESSON_STEPS={
+dashboard:[
+["Company workspace","#dashboardBrand","This identifies the active company workspace. Confirm the company before interpreting any dashboard figures."],
+["Quick actions",".dashboard-actions","These shortcuts open common tasks. They are navigation shortcuts, not approvals or completed work."],
+["Project status","#dashboardStatusSummary","Status tiles summarise project stages. Open the project register to verify the individual records."],
+["Pinned and recent projects","#project-shortlist","Pinned projects are kept easy to reach. Recent records help you return to current work."],
+["Activity history","#activity","Activity gives a short record of changes. Open the source record before acting on an important update."]
+],
+projects:[
+["Project register","#panel-projects","This is the selected workspace's project register. Each row represents a project."],
+["Search and filter","#projectSearch","Search the register by project information. Clear the search to restore the full list."],
+["Review project columns","#allProjects","Compare project name, client, location, start date, contract value and status. Check you have the correct project."],
+["Open a new project form","button[onclick='openProjectModal()']","The New project action opens the project form. A real project needs accurate identity, client, location and planned start information."],
+["Project information form","#projectForm","Inspect the fields and understand what each one means. Do not save a practice record in the public demo."],
+["Status and change reason","#pStatusReason","An existing project's status change needs a reason. This preserves context in the status history."]
+],
+estimates:[
+["Estimate register","#wbEstimateList","Saved estimates appear here. Review the title, client, location, status and total."],
+["Estimate summary","#wbEstimateSummary","The summary shows saved estimate counts and planning values. It is not approved revenue or cash."],
+["Estimate editor","#wbEstimateEditor","The editor contains estimate identity, assumptions, exclusions and cost build-up."],
+["Cost line items","#wbEstimateItems","Each line needs a clear description, quantity, unit, rate and appropriate wastage. Keep units consistent."],
+["Calculated totals","#wbEstimateTotals","Totals are calculated from line items, contingency and discount. Check the source inputs before trusting the total."],
+["Estimate status","#wbEStatus","Draft and Ready for review describe workflow state. They do not by themselves approve a contract."]
+],
+clients:[
+["Client and contract workspace","#ccClientsPane","This area keeps client profiles and contract records together."],
+["Client profile form","#ccClientForm","A client profile captures the name, type, contact details, location and optional notes. Collect only necessary information."],
+["Client identity","#ccName","Use a clear client or organisation name and the correct client type. Avoid duplicate profiles."],
+["Contract form","#ccContractForm","Contracts should capture scope, value, dates, status and terms."],
+["Link the contract","#ccCClient","Choose the correct client and project. Incorrect links distort responsibility and reporting."]
+],
+workforce:[
+["Workforce workspace","#wf-content","This module brings together worker profiles and work-related records. Protect personal information."],
+["Worker profile form","#wf-worker-form","Profiles capture a person's display name, trade, skills and relevant work information."],
+["Worker identity and trade","#wf-name","Use an accurate name and trade. Skills should reflect actual capability and evidence."],
+["Project assignment","#wf-assignment-form","Assignments link a person to a particular project and role. Check task and dates."],
+["Attendance and progress","#wf-attendance-form","Records should reflect what happened, when it happened and the relevant project."],
+["Pay controls","#wf-pay-form","Pay records are sensitive. Supporting evidence and independent approval controls must be respected."]
+],
+procurement:[
+["Procurement workspace","#pr-content","Procurement connects suppliers, inventory, purchase orders, deliveries and equipment records."],
+["Supplier register","#pr-supplier-form","Supplier records identify who provides goods or services. Keep contact information accurate and relevant."],
+["Inventory item form","#pr-item-form","An item needs a clear name and unit. Opening stock and reorder levels must be based on checked quantities."],
+["Purchase order form","#pr-order-form","A purchase order records what is ordered, from whom and for which project."],
+["Goods receipt form","#pr-receipt-form","Compare delivered quantity and condition against the order. Record accepted and rejected quantities accurately."],
+["Equipment lifecycle","#pr-lifecycle-update-form","Equipment allocation, maintenance, usage and disposal need linked evidence."]
+],
+finance:[
+["Finance overview","#fin-content","Finance includes cash, obligations, invoices and reconciliation. Every amount needs context and evidence."],
+["Cash transaction form","#fin-cash-form","A cash entry records money actually received or paid. It is not an estimate, invoice or promise."],
+["Amount and direction","#fin-amount","Use a positive amount and choose Received or Paid correctly. Direction changes how the cash movement is interpreted."],
+["Project reference","#fin-project","Link a cash entry to the right project where appropriate. Keep a useful reference and supporting evidence."],
+["Supplier invoice workflow","#fin-invoice-form","Check supplier, order, delivery evidence, quantities and rates before payment."],
+["Statement reconciliation","#fin-reconcile-form","Compare the ledger with an independent statement for the same period. Investigate differences."],
+["Separation of duties","#fin-content","Preparing or changing a transaction is different from approving or releasing it. Never bypass required controls."]
+],
+delivery:[
+["Delivery control workspace","#panel-delivery","This area tracks execution, progress, risks and delays. Review only the functions available in this build."],
+["Milestone records","#panel-delivery","A milestone needs a clear description, target date, project and status."],
+["Delay and risk evidence","#panel-delivery","A risk may happen; a delay is already affecting delivery. Record cause, impact and responsible follow-up."],
+["Recovery action","#panel-delivery","A recovery action should be specific, assigned and checked against a realistic revised plan."]
+],
+reports:[
+["Reports workspace","#panel-reports","Reports bring information together but do not replace the source records."],
+["Reporting scope","#panel-reports","Check which project, workspace, dates and categories are included."],
+["Source and limitations","#panel-reports","Look for draft records, missing data, reversals and unverified values before sharing a report."]
+],
+settings:[
+["Workspace settings","#panel-settings","Settings affect the active workspace. Confirm the selected company before changing details."],
+["Company identity","#brandingCompanyName","Use the correct company or trading name for the selected workspace."],
+["Company motto","#brandingMotto","A motto is a short brand statement, not a legal guarantee."],
+["Brand colour palette","#brandingPrimary","Primary, secondary, accent and neutral colours create a consistent workspace identity."],
+["Logo and storage","#brandingLogo","Use a logo the company is entitled to use. In this prototype branding is stored locally on this device."]
+]
+};
+
 const LESSONS=MODULES.filter(m=>document.getElementById("panel-"+m.id)&&document.querySelector('.nav button[data-panel="'+m.id+'"]'));
 const KEY="winnerbuild.academy.v1";
 const read=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||"{}");return v&&typeof v==="object"?v:{}}catch(_){return {}}};
@@ -40,10 +117,10 @@ host.onchange=e=>{const c=e.target.closest("[data-practice]");if(!c)return;state
 }
 function render(){
 const grid=$("academyModuleGrid");if(!grid)return;
-const done=state.completed.length;
-$("academyProgressLabel").textContent=done+" of "+MODULES.length+" modules completed";
-$("academyProgressBar").style.width=(done/LESSONS.length*100)+"%";
-grid.innerHTML=MODULES.map(m=>'<article class="academy-module"><div class="academy-module-icon">'+m.icon+'</div><div><h3>'+esc(m.name)+(state.completed.includes(m.id)?'<span class="academy-done">✓ Completed</span>':"")+'</h3><p>'+esc(m.what)+'</p><button type="button" data-academy-module="'+m.id+'">'+(state.completed.includes(m.id)?"Review lesson":"Start lesson")+'</button></div></article>').join("");
+const mods=LESSONS,done=mods.filter(m=>state.completed.includes(m.id)).length;
+$("academyProgressLabel").textContent=done+" of "+mods.length+" modules completed";
+$("academyProgressBar").style.width=(mods.length?done/mods.length*100:0)+"%";
+grid.innerHTML=mods.map(m=>'<article class="academy-module"><div class="academy-module-icon">'+m.icon+'</div><div><h3>'+esc(m.name)+(state.completed.includes(m.id)?'<span class="academy-done">✓ Completed</span>':"")+'</h3><p>'+esc(m.what)+'</p><p class="muted">'+((LESSON_STEPS[m.id]||[]).length||3)+' guided stops · practice task · knowledge check</p><button type="button" data-academy-module="'+m.id+'">'+(state.completed.includes(m.id)?"Review lesson":"Start lesson")+'</button></div></article>').join("");
 renderPractice();
 }
 function buildPanel(){
@@ -64,33 +141,44 @@ function stop(){clearSpotlight();$("academyCoach")?.remove();active=null;step=0;
 function coach(){
 let box=$("academyCoach");if(!box){box=document.createElement("section");box.id="academyCoach";box.className="academy-coach";box.setAttribute("role","dialog");box.setAttribute("aria-live","polite");document.body.appendChild(box);}
 const m=LESSONS.find(x=>x.id===active);if(!m)return;
-const isTask=step===2;
-const explanation=step===0?"This is the "+m.name+" section. The highlighted item opens it. Select Next and the guide will take you there.":step===1?m.what+" "+m.learn:m.task+" This is a learning exercise only; it will not change company records.";
-box.innerHTML='<div class="academy-coach-top"><span class="academy-count">'+esc(m.name)+' · Step '+(step+1)+' of 3</span><button type="button" data-coach-exit aria-label="Close tutorial">✕</button></div><h3>'+esc(step===0?"Find "+m.name:step===1?"Explore "+m.name:"Try it: "+m.name)+'</h3><p>'+esc(explanation)+'</p>'+(isTask?'<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px"><input type="checkbox" id="academyTaskDone" '+(marked?"checked":"")+'> I have completed this practice step</label>':"")+'<div class="academy-coach-actions"><button type="button" data-coach-back '+(step===0?"disabled":"")+'>Back</button><span></span><button class="primary" type="button" data-coach-next '+(isTask&&!marked?"disabled":"")+'>'+(isTask?"Complete lesson":"Next")+'</button></div>';
+const steps=LESSON_STEPS[m.id]||[[m.name,"#panel-"+m.id,m.what+" "+m.learn]];
+const practiceIndex=steps.length,quizIndex=steps.length+1,isPractice=step===practiceIndex,isQuiz=step===quizIndex,total=steps.length+2;
+const data=steps[step],quiz=m.quiz||{q:"What is the safest way to use this module?",a:["Check the source information and permissions","Assume all data is correct","Skip required checks"],correct:0,why:"Verify the information and follow the required workflow."};
+let body="";
+if(!isPractice&&!isQuiz){const target=document.querySelector(data[1]);body='<p>'+esc(data[2])+'</p><p><strong>Look at:</strong> '+(target?"The highlighted control or section in the app.":"This feature is not available in the current preview. This lesson explains its intended workflow; it does not claim the feature is operational.")+'</p>';}
+if(isPractice)body='<p><strong>Practice task</strong></p><p>'+esc(m.task)+'</p><div class="academy-sandbox">Use demo information only. Do not submit real records, payments, approvals, orders or personal information.</div><label><input type="checkbox" id="academyTaskDone" '+(marked?"checked":"")+'> I have completed or reviewed this task</label>';
+if(isQuiz)body='<p><strong>'+esc(quiz.q)+'</strong></p>'+quiz.a.map((a,i)=>'<label style="display:block;padding:7px;border:1px solid #e5eaf0;border-radius:8px;margin:6px 0"><input type="radio" name="academyQuiz" value="'+i+'" '+(window.__wbAcademyChoice===i?"checked":"")+'> '+esc(a)+'</label>').join("")+'<div id="academyQuizFeedback"></div>';
+box.innerHTML='<div class="academy-coach-top"><span class="academy-count">'+esc(m.name)+' · '+(step+1)+' of '+total+'</span><button type="button" data-coach-exit>Save & exit ×</button></div><div style="height:6px;background:#edf1f5;border-radius:9px;margin:8px 0"><span style="display:block;height:6px;width:'+((step+1)/total*100)+'%;background:#d6a84f;border-radius:9px"></span></div><h3>'+esc(isPractice?"Apply what you learned":isQuiz?"Knowledge check":data[0])+'</h3>'+body+'<div class="academy-coach-actions"><button type="button" data-coach-back '+(step===0?"disabled":"")+'>Back</button><button class="primary" type="button" data-coach-next '+((isPractice&&!marked)||(isQuiz&&window.__wbAcademyChoice==null)?"disabled":"")+'>'+(isQuiz?"Check answer":isPractice?"Continue":"Next step")+'</button></div>';
 box.querySelector("[data-coach-exit]").onclick=stop;
 box.querySelector("[data-coach-back]").onclick=()=>{if(step>0){step--;showStep();}};
 box.querySelector("[data-coach-next]").onclick=next;
 const cb=box.querySelector("#academyTaskDone");if(cb)cb.onchange=()=>{marked=cb.checked;box.querySelector("[data-coach-next]").disabled=!marked;};
+box.querySelectorAll('input[name="academyQuiz"]').forEach(r=>r.onchange=()=>{window.__wbAcademyChoice=Number(r.value);box.querySelector("[data-coach-next]").disabled=false;});
 }
 function showStep(){
 clearSpotlight();
-const m=MODULES.find(x=>x.id===active);if(!m)return;
-if(step===1&&typeof window.showPanel==="function")window.showPanel(m.id);
-const t=targetFor(m,step===0?0:1);if(t){t.classList.add("academy-spotlight");try{t.scrollIntoView({behavior:"smooth",block:"center",inline:"nearest"});}catch(_){}}
+const m=LESSONS.find(x=>x.id===active);if(!m)return;
+const steps=LESSON_STEPS[m.id]||[[m.name,"#panel-"+m.id,m.what+" "+m.learn]];
+if(step<steps.length&&typeof window.showPanel==="function")window.showPanel(m.id);
+const target=step<steps.length?document.querySelector(steps[step][1]):null;
+if(target){target.classList.add("academy-spotlight");try{target.scrollIntoView({behavior:"smooth",block:"center",inline:"nearest"});}catch(_){}}
 coach();
 }
 function startLesson(id){if(!LESSONS.some(x=>x.id===id))return;active=id;step=0;marked=false;queue=[];showStep();}
 function startTour(){queue=LESSONS.map(m=>m.id);queueIndex=0;active=queue[0];step=0;marked=false;showStep();}
 function next(){
-if(step<2){step++;marked=false;showStep();return;}
-if(!marked)return;
-if(!state.completed.includes(active))state.completed.push(active);
-state.practice[active]=true;save();
-if(queue.length&&queueIndex<queue.length-1){queueIndex++;active=queue[queueIndex];step=0;marked=false;showStep();return;}
-const all=state.completed.filter(id=>LESSONS.some(m=>m.id===id)).length===LESSONS.length;stop();window.setTimeout(()=>alert(all?"Excellent work. You have completed all 15 WinnerBuild module lessons.":"Lesson completed. Choose another module or resume the full tour."),50);
+const m=LESSONS.find(x=>x.id===active);if(!m)return;
+const steps=LESSON_STEPS[m.id]||[[m.name,"#panel-"+m.id,m.what+" "+m.learn]],quiz=m.quiz||{q:"What is the safest way to use this module?",a:["Check source information and permissions","Assume all data is correct","Skip required checks"],correct:0,why:"Verify information and follow required workflows."};
+if(step<steps.length-1){step++;showStep();return;}
+if(step===steps.length-1){step++;marked=false;window.__wbAcademyChoice=null;clearSpotlight();coach();return;}
+if(step===steps.length){step++;window.__wbAcademyChoice=null;coach();return;}
+if(window.__wbAcademyChoice!==quiz.correct){const fb=$("academyQuizFeedback");if(fb)fb.textContent="Not quite. "+quiz.why;return;}
+if(!state.completed.includes(active))state.completed.push(active);state.practice[active]=true;save();
+if(queue.length&&queueIndex<queue.length-1){queueIndex++;active=queue[queueIndex];step=0;marked=false;window.__wbAcademyChoice=null;showStep();return;}
+stop();alert("Lesson completed. Your progress is saved on this device.");
 }
 function teachButton(id){
-const m=MODULES.find(x=>x.id===id),p=$("panel-"+id);if(!m||!p||p.querySelector(".academy-teach"))return;
+const m=LESSONS.find(x=>x.id===id),p=$("panel-"+id);if(!m||!p||p.querySelector(".academy-teach"))return;
 const b=document.createElement("button");b.type="button";b.className="academy-teach";b.textContent="✦ Teach me this module";b.onclick=()=>startLesson(id);p.insertBefore(b,p.firstChild);
 }
 function init(){
@@ -101,5 +189,5 @@ if(typeof window.showPanel==="function"){const original=window.showPanel;window.
 const d=$("panel-dashboard");if(d&&!$("academyDashboardCard")){const card=document.createElement("div");card.id="academyDashboardCard";card.className="card";card.style.margin="0 0 15px";card.innerHTML='<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><strong>New to WinnerBuild?</strong><p class="muted" style="font-size:12px;margin:4px 0 0">Take an interactive tour and learn each module as you go.</p></div><button class="btn primary" type="button">Open WinnerBuild Academy</button></div>';card.querySelector("button").onclick=()=>window.showPanel&&window.showPanel("academy");const brand=$("dashboardBrand");if(brand)brand.insertAdjacentElement("afterend",card);else d.insertBefore(card,d.firstChild);}
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
-window.WinnerBuildAcademy={modules:LESSONS.map(m=>({id:m.id,name:m.name})),startLesson:startLesson,startTour:startTour,getProgress:()=>({completed:state.completed.slice(),practice:Object.assign({},state.practice)})};
+window.WinnerBuildAcademy={modules:LESSONS.map(m=>({id:m.id,name:m.name,steps:(LESSON_STEPS[m.id]||[]).length+2})),startLesson:startLesson,startTour:startTour,getProgress:()=>({completed:state.completed.slice(),practice:Object.assign({},state.practice)})};
 })();
