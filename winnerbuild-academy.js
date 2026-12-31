@@ -13,10 +13,12 @@ const MODULES=[
 {id:"finance",name:"Finance",icon:"◈",what:"Track budgets, costs, payments and financial records with supporting evidence.",learn:"Understand the difference between an estimate, approved commitment, invoice and payment. Follow approval controls.",task:"Locate a finance record and identify its supporting reference. Do not approve or release anything in practice."},
 {id:"workforce",name:"Workforce",icon:"♧",what:"Manage people, skills, assignments and attendance for construction work.",learn:"Review a worker profile and understand how skills and project assignments are recorded. Respect permissions and personal data.",task:"Find the workforce area and identify where skills or assignments are displayed."},
 {id:"schedule",name:"Schedule",icon:"◷",what:"Plan activities, milestones, expected dates and progress.",learn:"Review a milestone, its planned date and status. Record delays and recovery actions honestly.",task:"Locate a project milestone and identify its planned date and progress status."},
+{id:"delivery",name:"Delivery",icon:"◷",what:"Track project delivery milestones, delays, risks and recovery actions.",learn:"Review delivery milestones, evidence, delays and recovery notes. Keep dates and explanations accurate.",task:"Find a delivery milestone and identify its current status and any recorded delay."},
 {id:"procurement",name:"Procurement",icon:"▱",what:"Manage suppliers, quotations, purchase orders, deliveries, stock and equipment.",learn:"Compare like-for-like specifications and landed costs. Check delivery evidence before updating stock or settling invoices.",task:"Find a supplier or purchase order and identify where delivery evidence is recorded."},
 {id:"reports",name:"Reports",icon:"▥",what:"Understand project, finance, workforce and business performance information.",learn:"Check the reporting period, source records and limitations before sharing a report.",task:"Open Reports and identify which business area you would review first."},
 {id:"settings",name:"Settings",icon:"⚙",what:"Manage workspace preferences, company identity, branding and configuration.",learn:"Review the company profile and branding. Only people with permission should change workspace settings.",task:"Find the company profile and identify where the motto and brand colours are set."}
 ];
+const LESSONS=MODULES.filter(m=>document.getElementById("panel-"+m.id)&&document.querySelector('.nav button[data-panel="'+m.id+'"]'));
 const KEY="winnerbuild.academy.v1";
 const read=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||"{}");return v&&typeof v==="object"?v:{}}catch(_){return {}}};
 let state=read(),active=null,step=0,queue=[],queueIndex=0,marked=false;
@@ -33,14 +35,14 @@ document.head.appendChild(st);
 }
 function renderPractice(){
 const host=$("academyPracticeContent");if(!host)return;
-host.innerHTML=MODULES.map(m=>'<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #eadfca;font-size:12px"><span><strong>'+esc(m.name)+'</strong><br><span class="muted">'+esc(m.task)+'</span></span><label style="white-space:nowrap"><input type="checkbox" data-practice="'+m.id+'" '+(state.practice[m.id]?"checked":"")+'> Practised</label></div>').join("");
+host.innerHTML=LESSONS.map(m=>'<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #eadfca;font-size:12px"><span><strong>'+esc(m.name)+'</strong><br><span class="muted">'+esc(m.task)+'</span></span><label style="white-space:nowrap"><input type="checkbox" data-practice="'+m.id+'" '+(state.practice[m.id]?"checked":"")+'> Practised</label></div>').join("");
 host.onchange=e=>{const c=e.target.closest("[data-practice]");if(!c)return;state.practice[c.dataset.practice]=c.checked;save();};
 }
 function render(){
 const grid=$("academyModuleGrid");if(!grid)return;
 const done=state.completed.length;
 $("academyProgressLabel").textContent=done+" of "+MODULES.length+" modules completed";
-$("academyProgressBar").style.width=(done/MODULES.length*100)+"%";
+$("academyProgressBar").style.width=(done/LESSONS.length*100)+"%";
 grid.innerHTML=MODULES.map(m=>'<article class="academy-module"><div class="academy-module-icon">'+m.icon+'</div><div><h3>'+esc(m.name)+(state.completed.includes(m.id)?'<span class="academy-done">✓ Completed</span>':"")+'</h3><p>'+esc(m.what)+'</p><button type="button" data-academy-module="'+m.id+'">'+(state.completed.includes(m.id)?"Review lesson":"Start lesson")+'</button></div></article>').join("");
 renderPractice();
 }
@@ -61,7 +63,7 @@ function clearSpotlight(){document.querySelectorAll(".academy-spotlight").forEac
 function stop(){clearSpotlight();$("academyCoach")?.remove();active=null;step=0;queue=[];render();}
 function coach(){
 let box=$("academyCoach");if(!box){box=document.createElement("section");box.id="academyCoach";box.className="academy-coach";box.setAttribute("role","dialog");box.setAttribute("aria-live","polite");document.body.appendChild(box);}
-const m=MODULES.find(x=>x.id===active);if(!m)return;
+const m=LESSONS.find(x=>x.id===active);if(!m)return;
 const isTask=step===2;
 const explanation=step===0?"This is the "+m.name+" section. The highlighted item opens it. Select Next and the guide will take you there.":step===1?m.what+" "+m.learn:m.task+" This is a learning exercise only; it will not change company records.";
 box.innerHTML='<div class="academy-coach-top"><span class="academy-count">'+esc(m.name)+' · Step '+(step+1)+' of 3</span><button type="button" data-coach-exit aria-label="Close tutorial">✕</button></div><h3>'+esc(step===0?"Find "+m.name:step===1?"Explore "+m.name:"Try it: "+m.name)+'</h3><p>'+esc(explanation)+'</p>'+(isTask?'<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px"><input type="checkbox" id="academyTaskDone" '+(marked?"checked":"")+'> I have completed this practice step</label>':"")+'<div class="academy-coach-actions"><button type="button" data-coach-back '+(step===0?"disabled":"")+'>Back</button><span></span><button class="primary" type="button" data-coach-next '+(isTask&&!marked?"disabled":"")+'>'+(isTask?"Complete lesson":"Next")+'</button></div>';
@@ -77,15 +79,15 @@ if(step===1&&typeof window.showPanel==="function")window.showPanel(m.id);
 const t=targetFor(m,step===0?0:1);if(t){t.classList.add("academy-spotlight");try{t.scrollIntoView({behavior:"smooth",block:"center",inline:"nearest"});}catch(_){}}
 coach();
 }
-function startLesson(id){if(!MODULES.some(x=>x.id===id))return;active=id;step=0;marked=false;queue=[];showStep();}
-function startTour(){queue=MODULES.map(m=>m.id);queueIndex=0;active=queue[0];step=0;marked=false;showStep();}
+function startLesson(id){if(!LESSONS.some(x=>x.id===id))return;active=id;step=0;marked=false;queue=[];showStep();}
+function startTour(){queue=LESSONS.map(m=>m.id);queueIndex=0;active=queue[0];step=0;marked=false;showStep();}
 function next(){
 if(step<2){step++;marked=false;showStep();return;}
 if(!marked)return;
 if(!state.completed.includes(active))state.completed.push(active);
 state.practice[active]=true;save();
 if(queue.length&&queueIndex<queue.length-1){queueIndex++;active=queue[queueIndex];step=0;marked=false;showStep();return;}
-const all=state.completed.length===MODULES.length;stop();window.setTimeout(()=>alert(all?"Excellent work. You have completed all 15 WinnerBuild module lessons.":"Lesson completed. Choose another module or resume the full tour."),50);
+const all=state.completed.filter(id=>LESSONS.some(m=>m.id===id)).length===LESSONS.length;stop();window.setTimeout(()=>alert(all?"Excellent work. You have completed all 15 WinnerBuild module lessons.":"Lesson completed. Choose another module or resume the full tour."),50);
 }
 function teachButton(id){
 const m=MODULES.find(x=>x.id===id),p=$("panel-"+id);if(!m||!p||p.querySelector(".academy-teach"))return;
@@ -99,5 +101,5 @@ if(typeof window.showPanel==="function"){const original=window.showPanel;window.
 const d=$("panel-dashboard");if(d&&!$("academyDashboardCard")){const card=document.createElement("div");card.id="academyDashboardCard";card.className="card";card.style.margin="0 0 15px";card.innerHTML='<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><strong>New to WinnerBuild?</strong><p class="muted" style="font-size:12px;margin:4px 0 0">Take an interactive tour and learn each module as you go.</p></div><button class="btn primary" type="button">Open WinnerBuild Academy</button></div>';card.querySelector("button").onclick=()=>window.showPanel&&window.showPanel("academy");const brand=$("dashboardBrand");if(brand)brand.insertAdjacentElement("afterend",card);else d.insertBefore(card,d.firstChild);}
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
-window.WinnerBuildAcademy={modules:MODULES.map(m=>({id:m.id,name:m.name})),startLesson:startLesson,startTour:startTour,getProgress:()=>({completed:state.completed.slice(),practice:Object.assign({},state.practice)})};
+window.WinnerBuildAcademy={modules:LESSONS.map(m=>({id:m.id,name:m.name})),startLesson:startLesson,startTour:startTour,getProgress:()=>({completed:state.completed.slice(),practice:Object.assign({},state.practice)})};
 })();
