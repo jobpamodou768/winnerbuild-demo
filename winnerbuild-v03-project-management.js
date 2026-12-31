@@ -18,7 +18,16 @@ function wbRestoreCompanySnapshot(snapshot){const target=company();if(!target||t
     .detail-item small{display:block;color:#6d7b8b;font-size:10px;margin-bottom:4px}
     .detail-item strong{display:block;overflow-wrap:anywhere;font-size:12px}
     .detail-notes{white-space:pre-wrap;overflow-wrap:anywhere}
-    .status.on-hold{background:#fff0ed;color:#a34b38}
+    /* High-contrast gold status system: distinct shades retain a consistent brand identity. */
+    .status{display:inline-flex;align-items:center;gap:6px;min-width:82px;justify-content:center;padding:6px 11px;border:1px solid #c99a36;border-radius:999px;background:#fff2cf;color:#5b3d08;font-size:11px;font-weight:800;letter-spacing:.15px;line-height:1.2;white-space:nowrap;box-shadow:inset 0 0 0 1px #ffffff80}
+    .status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+    .status.planning{background:#fff6dc;border-color:#dfbd6b;color:#76520d}
+    .status.active{background:#e7b84f;border-color:#bd8620;color:#332100}
+    .status.on-hold{background:#f5d58b;border-color:#c28b2a;color:#5c3900}
+    .status.completed{background:#d6a84f;border-color:#9f741d;color:#302000}
+    .status.archived{background:#eee5d1;border-color:#b8a57e;color:#51452d}
+    .detail-status{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;background:#e7b84f;border:1px solid #bd8620;color:#332100;font-size:12px;font-weight:800}
+    .detail-status::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
     .status-history{display:grid;gap:8px;margin-top:8px}.status-history-item{border-left:3px solid #d6a84f;padding:7px 10px;background:#f7f9fb;border-radius:0 8px 8px 0}.status-history-item small{display:block;color:#6d7b8b;font-size:10px}.status-history-item strong{font-size:11px}.status-history-item p{margin:3px 0 0;font-size:11px;overflow-wrap:anywhere}
     @media(max-width:760px){.detail-grid{grid-template-columns:1fr 1fr}.project-actions{min-width:105px}}
   `;
@@ -124,7 +133,7 @@ function wbRestoreCompanySnapshot(snapshot){const target=company();if(!target||t
       '</div></div>').join("") : '<div class="detail-item" style="margin-top:7px"><small>Progress history</small><strong>No updates recorded.</strong></div>';
     document.getElementById("projectDetailsBody").innerHTML =
       '<div class="detail-grid">' + fields.map(([label, value]) =>
-        '<div class="detail-item"><small>' + esc(label) + '</small><strong>' + esc(value) + '</strong></div>'
+        '<div class="detail-item"><small>' + esc(label) + '</small>' + (label==="Status"?'<span class="detail-status">'+esc(value)+'</span>':'<strong>'+esc(value)+'</strong>') + '</div>'
       ).join("") + '</div><div class="detail-item" style="margin-top:12px"><small>Project notes</small><div class="detail-notes">' +
       esc(p.notes || "No notes added.") + '</div></div>' +
       '<section style="margin-top:14px"><h3 style="font-size:14px;margin:0 0 8px">Status history</h3><div class="status-history">'+historyHtml+'</div></section>' +
