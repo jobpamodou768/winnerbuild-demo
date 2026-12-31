@@ -78,7 +78,7 @@ const t=targetFor(m,step===0?0:1);if(t){t.classList.add("academy-spotlight");try
 coach();
 }
 function startLesson(id){if(!MODULES.some(x=>x.id===id))return;active=id;step=0;marked=false;queue=[];showStep();}
-function startTour(){queue=MODULES.map(m=>m.id);queueIndex=0;startLesson(queue[0]);}
+function startTour(){queue=MODULES.map(m=>m.id);queueIndex=0;active=queue[0];step=0;marked=false;showStep();}
 function next(){
 if(step<2){step++;marked=false;showStep();return;}
 if(!marked)return;
@@ -93,7 +93,7 @@ const b=document.createElement("button");b.type="button";b.className="academy-te
 }
 function init(){
 styles();
-const nav=$("nav");if(nav&&!nav.querySelector('[data-panel="academy"]')){const b=document.createElement("button");b.type="button";b.dataset.panel="academy";b.innerHTML='<span class="ico">✦</span>Academy';b.onclick=()=>window.showPanel&&window.showPanel("academy");nav.appendChild(b);}
+const nav=$("nav");if(nav){let b=nav.querySelector('[data-panel="academy"]');if(!b){b=document.createElement("button");b.type="button";b.dataset.panel="academy";b.innerHTML='<span class="ico">✦</span>Academy';nav.appendChild(b);}b.addEventListener("click",()=>window.showPanel&&window.showPanel("academy"));}
 buildPanel();MODULES.forEach(m=>teachButton(m.id));
 if(typeof window.showPanel==="function"){const original=window.showPanel;window.showPanel=function(name,...args){original.apply(this,[name,...args]);if(name!=="academy")teachButton(name);};}
 const d=$("panel-dashboard");if(d&&!$("academyDashboardCard")){const card=document.createElement("div");card.id="academyDashboardCard";card.className="card";card.style.margin="0 0 15px";card.innerHTML='<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><strong>New to WinnerBuild?</strong><p class="muted" style="font-size:12px;margin:4px 0 0">Take an interactive tour and learn each module as you go.</p></div><button class="btn primary" type="button">Open WinnerBuild Academy</button></div>';card.querySelector("button").onclick=()=>window.showPanel&&window.showPanel("academy");const brand=$("dashboardBrand");if(brand)brand.insertAdjacentElement("afterend",card);else d.insertBefore(card,d.firstChild);}
