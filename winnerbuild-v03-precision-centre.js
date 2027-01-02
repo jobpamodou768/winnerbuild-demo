@@ -80,13 +80,18 @@
   }
   panel.addEventListener("click",e=>{
     const b=e.target.closest(".wb-precision-save");if(!b)return;
-    const out=document.getElementById(b.dataset.result),raw=out?out.textContent:"";
-    const qty=Number(raw.replace(/[^0-9,.-]/g,"").replace(/,/g,""));
-    if(!Number.isFinite(qty)||qty<=0){alert("Calculate a valid result before saving.");return;}
-    if(!window.WBAddTechnicalRecord||!window.WBAddTechnicalRecord({description:b.dataset.desc,quantity:qty,unit:b.dataset.unit,sourceType:"Precision Centre",method:"Saved from Precision Centre. Displayed result: "+raw})){alert("Create a project and open Technical Workflow before saving this result.");return;}
-    b.textContent="Saved to project register";
+    if(!b.dataset.originalLabel)b.dataset.originalLabel=b.textContent.trim();
+    if(b.dataset.wbBusy==="true")return;
+    const out=document.getElementById(b.dataset.result),raw=out?out.textContent:"",qty=Number(raw.replace(/[^0-9,.-]/g,"").replace(/,/g,""));
+    if(!Number.isFinite(qty)||qty<=0){window.WBFeedback.error("Calculate a valid result before saving.",{title:"Nothing saved"});return;}
+    const signature=[b.dataset.result,raw].join("|");
+    if(b.dataset.savedValue===signature){window.WBFeedback.show("This result is already in the project register. Change the inputs to create a new record.","pending","Already saved");return;}
+    const token=window.WBFeedback.begin(b,"Saving…");
+    if(!window.WBAddTechnicalRecord||!window.WBAddTechnicalRecord({description:b.dataset.desc,quantity:qty,unit:b.dataset.unit,sourceType:"Precision Centre",method:"Saved from Precision Centre. Displayed result: "+raw})){window.WBFeedback.finish(token,false,"The result was not saved. Check that a project exists and browser storage is available.",{label:"Save failed"});return;}
+    b.dataset.savedValue=signature;window.WBFeedback.finish(token,true,"Quantity added to the project register.",{label:"✓ Saved",silent:true});
   });
-  panel.addEventListener("input",calculate);
-  panel.addEventListener("change",calculate);
+  function resetPrecisionSaveState(){panel.querySelectorAll(".wb-precision-save").forEach(b=>{if(!b.dataset.originalLabel)b.dataset.originalLabel=b.textContent.trim();window.WBFeedback.reset(b,b.dataset.originalLabel);delete b.dataset.savedValue;});}
+  panel.addEventListener("input",()=>{calculate();resetPrecisionSaveState();});
+  panel.addEventListener("change",()=>{calculate();resetPrecisionSaveState();});
   calculate();
 })();
