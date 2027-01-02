@@ -86,18 +86,18 @@
   const detailScreen=document.createElement("section");
   detailScreen.className="wb-calc-detail-screen";
   detailScreen.hidden=true;
-  detailScreen.innerHTML='<button type="button" class="btn secondary wb-calc-back">← All calculations</button><div class="wb-calc-detail-content"></div>';
+  detailScreen.innerHTML='<div class="wb-calc-detail-content"></div>';
   const toolList=listScreen.querySelector(".wb-calc-tool-list");
   const detailContent=detailScreen.querySelector(".wb-calc-detail-content");
   const tools=[{title:"Local construction measurements",description:"Configure your company wheelbarrow, headpan, bucket and truck capacities.",card:localSettings},{title:"Area & perimeter",description:"Calculate floor, wall, ceiling and site surface measurements.",card:calcCards[0]},{title:"Rectangular volume",description:"Calculate excavation, fill, room and rectangular volumes.",card:calcCards[1]},{title:"Concrete quantity",description:"Calculate concrete volume and estimated cement, sand and stone quantities.",card:calcCards[2]},{title:"Blockwork quantity",description:"Estimate blocks after deducting doors, windows and other openings.",card:calcCards[3]},{title:"Plaster / render quantity",description:"Calculate surface area and plaster mortar volume.",card:calcCards[4]},{title:"Length conversion",description:"Convert metric and imperial length measurements.",card:calcCards[5]}].filter(x=>x.card);
   function showCalculatorList(){detailScreen.hidden=true;listScreen.hidden=false;tools.forEach(x=>x.card.hidden=true);if(intro)intro.hidden=false;}
-  function openCalculator(tool){if(intro)intro.hidden=true;listScreen.hidden=true;detailScreen.hidden=false;tools.forEach(x=>x.card.hidden=true);tool.card.hidden=false;detailContent.replaceChildren(tool.card);detailScreen.querySelector(".wb-calc-back").focus();}
+  function openCalculator(tool){if(intro)intro.hidden=true;history.pushState({winnerBuildPanel:typeof wbCurrentPanel!=="undefined"?wbCurrentPanel:"calculators",winnerBuildCalculatorDetail:true},"",location.pathname+location.search+"#calculators");listScreen.hidden=true;detailScreen.hidden=false;tools.forEach(x=>x.card.hidden=true);tool.card.hidden=false;detailContent.replaceChildren(tool.card);}
   tools.forEach((tool,index)=>{tool.card.hidden=true;const button=document.createElement("button");button.type="button";button.className="wb-calc-tool-choice";button.innerHTML='<span class="wb-calc-tool-choice-copy"><strong>'+esc(tool.title)+'</strong><small>'+esc(tool.description)+'</small></span><span aria-hidden="true">›</span>';button.addEventListener("click",()=>openCalculator(tool));toolList.appendChild(button);});
   if(heading)heading.insertAdjacentElement("afterend",listScreen);
   listScreen.insertAdjacentElement("afterend",detailScreen);
   calcGrid.hidden=true;
   if(localSettings)localSettings.hidden=true;
-  detailScreen.querySelector(".wb-calc-back").addEventListener("click",showCalculatorList);
+  window.addEventListener("popstate",()=>{if(!detailScreen.hidden)showCalculatorList();});
   showCalculatorList();
 
   const LOCAL_UNITS_KEY="winnerbuild_demo_local_construction_units_v1";
