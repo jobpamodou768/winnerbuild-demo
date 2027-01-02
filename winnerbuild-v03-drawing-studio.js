@@ -80,8 +80,8 @@ window.WBSyncGeneratedDrawingSheets=function(sheets){
   rows.filter(x=>x.projectId===sheet.projectId&&x.generatedDesignId===sheet.designId&&String(x.drawingNo||"").toLowerCase()===String(sheet.drawingNo).toLowerCase()&&x.status!=="Superseded").forEach(x=>{x.previousStatus=x.status;x.status="Superseded";x.supersededBy=sheet.revision;x.supersededAt=new Date().toISOString();});
   rows.push({id:"WBD-GEN-"+sheet.id,projectId:sheet.projectId,drawingNo:sheet.drawingNo,revision:sheet.revision,title:sheet.title,discipline:sheet.discipline||"Architectural",issueDate:"",status:"Draft",fileName:"",fileUrl:"",notes:"Generated from coordinated building design "+sheet.designId+" · design revision "+sheet.designRevision+". "+(sheet.missingInputs||[]).join(" "),created:sheet.updated||new Date().toISOString(),generatedSheetId:sheet.id,generatedDesignId:sheet.designId,generatedDesignRevision:sheet.designRevision});
  });
- if(typeof window.save==="function")window.save();
  render();
+ return true;
 };
 window.WBGetDrawingRevisions=function(projectId){return all().filter(d=>d.projectId===projectId&&d.status!=="Superseded").map(d=>({id:d.id,drawingNo:d.drawingNo,revision:d.revision,title:d.title,discipline:d.discipline,status:d.status}));};
 const oldShow=window.showPanel;window.showPanel=function(name){oldShow(name);if(name==="drawings")render();};
