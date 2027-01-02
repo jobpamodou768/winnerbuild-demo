@@ -7,6 +7,7 @@
 
   const style = document.createElement("style");
   style.textContent = `
+    .wb-calc-grid[hidden],.wb-calc-detail-screen[hidden],.wb-calc-list-screen[hidden],.wb-calc-card[hidden],.wb-calc-intro[hidden]{display:none!important}
     .wb-calc-intro{margin-bottom:14px}
     .wb-calc-list-heading{margin:8px 0 12px}
     .wb-calc-list-heading h2{font-size:16px;margin:0 0 4px}
