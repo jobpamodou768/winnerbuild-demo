@@ -47,8 +47,10 @@ panel.addEventListener("submit",e=>{
  if(!projectId){msg.textContent="Create a project before adding technical records.";return;}
  if(!Number.isFinite(quantity)||quantity<=0){msg.textContent="Enter a quantity greater than zero.";return;}
  const drawingId=document.getElementById("wbTechDrawing").value;const id="WBQ-"+Date.now().toString(36).toUpperCase();
- records().push({id,projectId,drawingId:drawingId||"",description:document.getElementById("wbTechDescription").value.trim(),quantity,unit:document.getElementById("wbTechUnit").value,sourceType:document.getElementById("wbTechSource").value,sourceRef:document.getElementById("wbTechRef").value.trim(),revision:document.getElementById("wbTechRevision").value.trim(),checkStatus:document.getElementById("wbTechCheck").value==="Checked by user"?"Checked by user":"Pending independent check",method:document.getElementById("wbTechMethod").value.trim(),created:new Date().toISOString()});
- window.save();e.target.reset();render();msg.textContent="Quantity record saved to this project.";
+ const list=records(),record={id,projectId,drawingId:drawingId||"",description:document.getElementById("wbTechDescription").value.trim(),quantity,unit:document.getElementById("wbTechUnit").value,sourceType:document.getElementById("wbTechSource").value,sourceRef:document.getElementById("wbTechRef").value.trim(),revision:document.getElementById("wbTechRevision").value.trim(),checkStatus:document.getElementById("wbTechCheck").value==="Checked by user"?"Checked by user":"Pending independent check",method:document.getElementById("wbTechMethod").value.trim(),created:new Date().toISOString()};
+ list.push(record);
+ if(!window.save("Quantity record saved to this project.")){list.pop();render();msg.textContent="Save failed. Your entries remain in the form; check browser storage and try again.";return;}
+ e.target.reset();render();msg.textContent="Quantity record saved to this project.";
 });
 panel.addEventListener("click",e=>{
  const b=e.target.closest("[data-tech-act]");if(!b)return;const r=records().find(x=>x.id===b.dataset.id);if(!r)return;
@@ -60,8 +62,10 @@ panel.addEventListener("click",e=>{
     const ps=window.company().projects||[],projectId=record&&record.projectId?record.projectId:(selectedProject||(ps[0]&&ps[0].id));
     if(!projectId||!record||!record.description||!Number.isFinite(Number(record.quantity))||Number(record.quantity)<=0)return false;
     const id="WBQ-"+Date.now().toString(36).toUpperCase();
-    records().push({id,projectId,description:record.description,quantity:Number(record.quantity),unit:record.unit||"item",sourceType:record.sourceType||"Calculator",sourceRef:record.sourceRef||"Calculated result",revision:record.revision||"",checkStatus:"Pending independent check",method:record.method||"Saved directly from a WinnerBuild calculation. Verify inputs and source before use.",created:new Date().toISOString()});
-    window.save();render();return true;
+    const list=records(),entry={id,projectId,description:record.description,quantity:Number(record.quantity),unit:record.unit||"item",sourceType:record.sourceType||"Calculator",sourceRef:record.sourceRef||"Calculated result",revision:record.revision||"",checkStatus:"Pending independent check",method:record.method||"Saved directly from a WinnerBuild calculation. Verify inputs and source before use.",created:new Date().toISOString()};
+    list.push(entry);
+    if(!window.save("Quantity added to the project register.")){list.pop();return false;}
+    render();return true;
   };
 const oldShow=window.showPanel;window.showPanel=function(name){oldShow(name);if(name==="technical")render();};
 const oldRender=window.render;window.render=function(){oldRender();render();};render();
