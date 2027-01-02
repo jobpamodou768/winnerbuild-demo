@@ -69,7 +69,9 @@ panel.addEventListener("submit",e=>{
  const latest=existing.sort((a,b)=>(b.created||"").localeCompare(a.created||""))[0];
  const d={id:"WBD-"+Date.now().toString(36).toUpperCase(),projectId,drawingNo:number,revision,title,discipline:document.getElementById("wbDrawDiscipline").value,issueDate:document.getElementById("wbDrawDate").value,status:document.getElementById("wbDrawStatus").value,fileName:document.getElementById("wbDrawFile").value.trim(),fileUrl:safeUrl(url),notes:document.getElementById("wbDrawNotes").value.trim(),created:new Date().toISOString(),supersedes:latest?latest.id:""};
  if(latest&&latest.status!=="Superseded"){latest.previousStatus=latest.status;latest.status="Superseded";latest.supersededBy=revision;latest.supersededAt=d.created;}
- all().push(d);window.save();filterProject=projectId;resetForm();render();message.textContent="New drawing revision saved. Previous revision history retained.";
+ const rows=all();rows.push(d);
+ if(!window.save("Drawing revision "+revision+" saved in this browser.")){rows.pop();if(latest&&latest.status==="Superseded"&&latest.supersededBy===revision){latest.status=latest.previousStatus||"Draft";delete latest.supersededBy;delete latest.supersededAt;delete latest.previousStatus;}message.textContent="Save failed. The drawing revision was not retained; your form entries remain available. Check browser storage and retry.";return;}
+ filterProject=projectId;resetForm();render();message.textContent="New drawing revision saved. Previous revision history retained.";
 });
 window.WBSyncGeneratedDrawingSheets=function(sheets){
  const rows=all();
