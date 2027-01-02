@@ -8,6 +8,20 @@
   const style = document.createElement("style");
   style.textContent = `
     .wb-calc-intro{margin-bottom:14px}
+    .wb-calc-list-heading{margin:8px 0 12px}
+    .wb-calc-list-heading h2{font-size:16px;margin:0 0 4px}
+    .wb-calc-list-heading p{font-size:12px;color:var(--muted);margin:0}
+    .wb-calc-tool-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .wb-calc-tool-choice{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:100%;padding:15px;background:#fff;border:1px solid var(--line);border-radius:12px;color:inherit;cursor:pointer;min-height:76px}
+    .wb-calc-tool-choice:focus-visible,.wb-calc-back:focus-visible{outline:3px solid var(--accent,#315f9b);outline-offset:2px}
+    .wb-calc-tool-choice-copy{display:grid;gap:5px}
+    .wb-calc-tool-choice strong{font-size:13px}
+    .wb-calc-tool-choice small{font-size:11px;color:var(--muted);line-height:1.4}
+    .wb-calc-tool-choice>span:last-child{font-size:24px;color:var(--muted)}
+    .wb-calc-detail-screen{display:grid;gap:12px}
+    .wb-calc-detail-content>.wb-calc-card{width:100%;max-width:100%}
+    @media(max-width:520px){.wb-calc-tool-list{grid-template-columns:1fr}}
+
     .wb-calc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
     .wb-calc-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px;min-width:0}
     .wb-calc-card h2{font-size:15px;margin:0 0 5px}
@@ -58,6 +72,32 @@
       '<section class="wb-calc-card"><h2>Plaster / render quantity</h2><p>Estimate surface area and wet mortar volume from thickness.</p><div class="wb-calc-fields">'+field("wbc-plaster-l","Surface length",10)+field("wbc-plaster-h","Surface height",3)+field("wbc-plaster-open","Total openings",1,"0.01","m²")+field("wbc-plaster-t","Thickness",15,"0.5","mm")+'<div class="field"><label for="wbc-plaster-waste">Wastage allowance (%)</label><input id="wbc-plaster-waste" type="number" min="0" max="100" step="0.5" value="10"></div></div>'+result("wbc-plaster-out","Mortar volume including allowance") + '<button class="btn secondary wb-calc-save" data-result="wbc-plaster-out" data-desc="Plaster render mortar volume" data-unit="m³">Save to project register</button>'+breakdown([["Net plaster area (m²)","wbc-plaster-area"],["Volume before allowance (m³)","wbc-plaster-base"]])+error("wbc-plaster-error")+'</section>'+
       '<section class="wb-calc-card"><h2>Length conversion</h2><p>Convert a measurement between common metric and imperial units.</p><div class="field"><label for="wbc-convert-value">Measurement</label><input id="wbc-convert-value" type="number" min="0" step="any" value="1"></div><div class="wb-calc-fields"><div class="field"><label for="wbc-convert-from">From</label><select id="wbc-convert-from"><option value="m">Metres (m)</option><option value="mm">Millimetres (mm)</option><option value="cm">Centimetres (cm)</option><option value="km">Kilometres (km)</option><option value="ft">Feet (ft)</option><option value="in">Inches (in)</option></select></div><div class="field"><label for="wbc-convert-to">To</label><select id="wbc-convert-to"><option value="mm">Millimetres (mm)</option><option value="m">Metres (m)</option><option value="cm">Centimetres (cm)</option><option value="km">Kilometres (km)</option><option value="ft">Feet (ft)</option><option value="in">Inches (in)</option></select></div></div>'+result("wbc-convert-out","Converted measurement")+error("wbc-convert-error")+'</section>'+
     '</div>';
+
+  // Each calculator is presented as its own focused screen.
+  const calcGrid=panel.querySelector(".wb-calc-grid");
+  const calcCards=Array.from(calcGrid.querySelectorAll(":scope > .wb-calc-card"));
+  const localSettings=panel.querySelector(".wb-calc-wide");
+  const intro=panel.querySelector(".wb-calc-intro");
+  const heading=panel.querySelector(".heading");
+  const listScreen=document.createElement("section");
+  listScreen.className="wb-calc-list-screen";
+  listScreen.innerHTML='<div class="wb-calc-list-heading"><h2>Choose a calculation</h2><p>Open one tool at a time. Each calculator has its own inputs, results and guidance.</p></div><div class="wb-calc-tool-list"></div>';
+  const detailScreen=document.createElement("section");
+  detailScreen.className="wb-calc-detail-screen";
+  detailScreen.hidden=true;
+  detailScreen.innerHTML='<button type="button" class="btn secondary wb-calc-back">← All calculations</button><div class="wb-calc-detail-content"></div>';
+  const toolList=listScreen.querySelector(".wb-calc-tool-list");
+  const detailContent=detailScreen.querySelector(".wb-calc-detail-content");
+  const tools=[{title:"Local construction measurements",description:"Configure your company wheelbarrow, headpan, bucket and truck capacities.",card:localSettings},{title:"Area & perimeter",description:"Calculate floor, wall, ceiling and site surface measurements.",card:calcCards[0]},{title:"Rectangular volume",description:"Calculate excavation, fill, room and rectangular volumes.",card:calcCards[1]},{title:"Concrete quantity",description:"Calculate concrete volume and estimated cement, sand and stone quantities.",card:calcCards[2]},{title:"Blockwork quantity",description:"Estimate blocks after deducting doors, windows and other openings.",card:calcCards[3]},{title:"Plaster / render quantity",description:"Calculate surface area and plaster mortar volume.",card:calcCards[4]},{title:"Length conversion",description:"Convert metric and imperial length measurements.",card:calcCards[5]}].filter(x=>x.card);
+  function showCalculatorList(){detailScreen.hidden=true;listScreen.hidden=false;tools.forEach(x=>x.card.hidden=true);if(intro)intro.hidden=false;}
+  function openCalculator(tool){if(intro)intro.hidden=true;listScreen.hidden=true;detailScreen.hidden=false;tools.forEach(x=>x.card.hidden=true);tool.card.hidden=false;detailContent.replaceChildren(tool.card);detailScreen.querySelector(".wb-calc-back").focus();}
+  tools.forEach((tool,index)=>{tool.card.hidden=true;const button=document.createElement("button");button.type="button";button.className="wb-calc-tool-choice";button.innerHTML='<span class="wb-calc-tool-choice-copy"><strong>'+esc(tool.title)+'</strong><small>'+esc(tool.description)+'</small></span><span aria-hidden="true">›</span>';button.addEventListener("click",()=>openCalculator(tool));toolList.appendChild(button);});
+  if(heading)heading.insertAdjacentElement("afterend",listScreen);
+  listScreen.insertAdjacentElement("afterend",detailScreen);
+  calcGrid.hidden=true;
+  if(localSettings)localSettings.hidden=true;
+  detailScreen.querySelector(".wb-calc-back").addEventListener("click",showCalculatorList);
+  showCalculatorList();
 
   const LOCAL_UNITS_KEY="winnerbuild_demo_local_construction_units_v1";
   function localUnitsKey(){const active=typeof company==="function"?company():null;return LOCAL_UNITS_KEY+":"+(active&&active.id?String(active.id):"default");}
