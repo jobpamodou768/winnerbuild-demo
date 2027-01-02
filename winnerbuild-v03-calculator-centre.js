@@ -97,14 +97,32 @@
   }
   panel.addEventListener("click",e=>{
     const b=e.target.closest(".wb-calc-save");if(!b)return;
-    const out=document.getElementById(b.dataset.result);
-    const raw=out?out.textContent:"";
+    if(!b.dataset.originalLabel)b.dataset.originalLabel=b.textContent.trim();
+    if(b.dataset.wbBusy==="true")return;
+    const out=document.getElementById(b.dataset.result),raw=out?out.textContent:"";
     const qty=Number(raw.replace(/[^0-9,.-]/g,"").replace(/,/g,""));
-    if(!Number.isFinite(qty)||qty<=0){alert("Calculate a valid quantity before saving.");return;}
-    if(!window.WBAddTechnicalRecord||!window.WBAddTechnicalRecord({description:b.dataset.desc,quantity:qty,unit:b.dataset.unit,sourceType:"Calculator",method:"Saved from Construction Calculator Centre. Displayed result: "+raw})){alert("Create a project and open Technical Workflow before saving this result.");return;}
-    b.textContent="Saved to project register";
+    if(!Number.isFinite(qty)||qty<=0){if(window.WBFeedback)window.WBFeedback.error("Calculate a valid quantity before saving.",{title:"Nothing saved"});return;}
+    const signature=[b.dataset.result,raw].join("|");
+    if(b.dataset.savedValue===signature){if(window.WBFeedback)window.WBFeedback.show("This result is already in the project register. Change the inputs to create a new record.","pending","Already saved");return;}
+    const token=window.WBFeedback?window.WBFeedback.begin(b,"Saving…"):null;
+    if(!window.WBAddTechnicalRecord||!window.WBAddTechnicalRecord({description:b.dataset.desc,quantity:qty,unit:b.dataset.unit,sourceType:"Calculator",method:"Saved from Construction Calculator Centre. Displayed result: "+raw})){
+      if(window.WBFeedback&&token)window.WBFeedback.finish(token,false,"The result was not saved. Check that a project exists and browser storage is available.",{label:"Save failed"});
+      else alert("The result was not saved. Create a project and check browser storage.");
+      return;
+    }
+    b.dataset.savedValue=signature;
+    if(window.WBFeedback&&token)window.WBFeedback.finish(token,true,"Quantity added to the project register.",{label:"✓ Saved",silent:true});
+    else b.textContent="✓ Saved to project register";
   });
-  panel.addEventListener("input",calculate);
-  panel.addEventListener("change",calculate);
+  function resetCalculatorSaveState(){
+    panel.querySelectorAll(".wb-calc-save").forEach(b=>{
+      if(!b.dataset.originalLabel)b.dataset.originalLabel=b.textContent.trim();
+      if(window.WBFeedback)window.WBFeedback.reset(b,b.dataset.originalLabel);
+      else{b.disabled=false;b.textContent=b.dataset.originalLabel;b.classList.remove("wb-action-success","wb-action-error","wb-action-pending");}
+      delete b.dataset.savedValue;
+    });
+  }
+  panel.addEventListener("input",()=>{calculate();resetCalculatorSaveState();});
+  panel.addEventListener("change",()=>{calculate();resetCalculatorSaveState();});
   calculate();
 })();
