@@ -35,7 +35,7 @@ function begin(button,label){
 }
 function finish(token,ok,message,options={}){
  if(token&&token.button){const b=token.button;delete b.dataset.wbBusy;b.disabled=false;setButton(b,ok?"success":"error",options.label||(ok?"Saved":"Try again"));}
- return show(message,ok?"success":"error",options.title);
+ return options.silent?null:show(message,ok?"success":"error",options.title);
 }
 function reset(button,label){
  if(!button)return;delete button.dataset.wbBusy;button.disabled=false;
