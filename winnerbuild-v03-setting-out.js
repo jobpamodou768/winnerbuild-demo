@@ -160,8 +160,9 @@
   guideRoot.addEventListener("change",e=>{
     const input=e.target.closest("[data-wb-set-guide-check]");
     if(!input)return;
-    const state=guideState();state[input.dataset.wbSetGuideCheck]=input.checked;
-    try{window.save();renderGuide();}catch(error){state[input.dataset.wbSetGuideCheck]=!input.checked;alert("Progress could not be saved. Check available device storage and try again.");renderGuide();}
+    const state=guideState(),key=input.dataset.wbSetGuideCheck,previous=!input.checked;state[key]=input.checked;
+    if(!window.save("Setting-out checklist progress saved on this device.")){state[key]=previous;renderGuide();return;}
+    renderGuide();
   });
   const originalShowPanel=window.showPanel;
   if(typeof originalShowPanel==="function"){
@@ -209,13 +210,18 @@
   }
   panel.addEventListener("click",e=>{
     const b=e.target.closest(".wb-set-save");if(!b)return;
-    const out=document.getElementById(b.dataset.result),raw=out?out.textContent:"";
-    const qty=Number(raw.replace(/[^0-9,.-]/g,"").replace(/,/g,""));
-    if(!Number.isFinite(qty)||qty<=0){alert("Calculate a valid result before saving.");return;}
-    if(!window.WBAddTechnicalRecord||!window.WBAddTechnicalRecord({description:b.dataset.desc,quantity:qty,unit:b.dataset.unit,sourceType:"Setting-out",method:"Saved from Setting-Out Assistant. Displayed result: "+raw})){alert("Create a project and open Technical Workflow before saving this result.");return;}
-    b.textContent="Saved to project register";
+    if(!b.dataset.originalLabel)b.dataset.originalLabel=b.textContent.trim();
+    if(b.dataset.wbBusy==="true")return;
+    const out=document.getElementById(b.dataset.result),raw=out?out.textContent:"",qty=Number(raw.replace(/[^0-9,.-]/g,"").replace(/,/g,""));
+    if(!Number.isFinite(qty)||qty<=0){window.WBFeedback.error("Calculate a valid result before saving.",{title:"Nothing saved"});return;}
+    const signature=[b.dataset.result,raw].join("|");
+    if(b.dataset.savedValue===signature){window.WBFeedback.show("This result is already in the project register. Change the inputs to create a new record.","pending","Already saved");return;}
+    const token=window.WBFeedback.begin(b,"Saving…");
+    if(!window.WBAddTechnicalRecord||!window.WBAddTechnicalRecord({description:b.dataset.desc,quantity:qty,unit:b.dataset.unit,sourceType:"Setting-out",method:"Saved from Setting-Out Assistant. Displayed result: "+raw})){window.WBFeedback.finish(token,false,"The result was not saved. Check that a project exists and browser storage is available.",{label:"Save failed"});return;}
+    b.dataset.savedValue=signature;window.WBFeedback.finish(token,true,"Quantity added to the project register.",{label:"✓ Saved",silent:true});
   });
-  panel.addEventListener("input",calculate);
-  panel.addEventListener("change",calculate);
+  function resetSettingSaveState(){panel.querySelectorAll(".wb-set-save").forEach(b=>{if(!b.dataset.originalLabel)b.dataset.originalLabel=b.textContent.trim();window.WBFeedback.reset(b,b.dataset.originalLabel);delete b.dataset.savedValue;});}
+  panel.addEventListener("input",()=>{calculate();resetSettingSaveState();});
+  panel.addEventListener("change",()=>{calculate();resetSettingSaveState();});
   calculate();
 })();
