@@ -14,7 +14,7 @@
     .wb-calc-list-heading p{font-size:12px;color:var(--muted);margin:0}
     .wb-calc-tool-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
     .wb-calc-tool-choice{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:100%;padding:15px;background:#fff;border:1px solid var(--line);border-radius:12px;color:inherit;cursor:pointer;min-height:76px}
-    .wb-calc-tool-choice:focus-visible,.wb-calc-back:focus-visible{outline:3px solid var(--accent,#315f9b);outline-offset:2px}
+    .wb-calc-tool-choice:focus-visible{outline:3px solid var(--accent,#315f9b);outline-offset:2px}
     .wb-calc-tool-choice-copy{display:grid;gap:5px}
     .wb-calc-tool-choice strong{font-size:13px}
     .wb-calc-tool-choice small{font-size:11px;color:var(--muted);line-height:1.4}
