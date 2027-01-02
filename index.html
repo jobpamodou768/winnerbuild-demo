@@ -183,7 +183,7 @@ const demo={activeCompany:'co1',companies:[
 let state;
 try{state=JSON.parse(localStorage.getItem(KEY))||demo}catch(e){state=demo}
 if(state&&Array.isArray(state.companies)){const starter=state.companies.find(x=>x&&x.id==='co1');if(starter&&starter.name==='My Construction Workspace'){starter.name='WinnerBuild Construction';starter.branding={...demo.companies[0].branding,...(starter.branding||{}),name:'WinnerBuild Construction'};try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch(e){alert("WinnerBuild could not save this change. Check available browser storage.");return false}}
+function save(message){try{localStorage.setItem(KEY,JSON.stringify(state));if(window.WBFeedback)window.WBFeedback.success(message||"Changes saved on this device.",{title:"Saved"});return true}catch(e){if(window.WBFeedback)window.WBFeedback.error("WinnerBuild could not save this change. Check available browser storage.",{title:"Save failed"});else alert("WinnerBuild could not save this change. Check available browser storage.");return false}}
 function company(){return state.companies.find(c=>c.id===state.activeCompany)||state.companies[0]}
 function money(n){return 'D'+Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2})}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -228,6 +228,7 @@ function resetData(){if(!confirm('Reset all local demo workspaces and restore sa
 render();
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
 </script>
+<script src="./winnerbuild-action-feedback.js"></script>
 <script src="./winnerbuild-v03-project-management.js"></script>
 <script src="./winnerbuild-v03-estimating.js"></script>
 <script src="./winnerbuild-v03-clients-contracts.js"></script>
