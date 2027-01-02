@@ -97,7 +97,7 @@
   listScreen.insertAdjacentElement("afterend",detailScreen);
   calcGrid.hidden=true;
   if(localSettings)localSettings.hidden=true;
-  window.addEventListener("popstate",()=>{if(!detailScreen.hidden)showCalculatorList();});
+  window.WBCalculatorBack=function(){if(detailScreen.hidden)return false;showCalculatorList();return true;};
   showCalculatorList();
 
   const LOCAL_UNITS_KEY="winnerbuild_demo_local_construction_units_v1";
